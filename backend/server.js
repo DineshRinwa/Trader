@@ -22,6 +22,17 @@ app.use(cors({
 app.use(express.json({ limit: '25mb' }));
 app.use(express.urlencoded({ extended: true, limit: '25mb' }));
 
+// Root Welcome Route
+app.get('/', (req, res) => {
+  res.json({
+    success: true,
+    app: 'Nag Funds — Bybit Trading Journal API',
+    status: 'running',
+    apiBase: '/api/v1',
+    health: '/api/v1/health',
+  });
+});
+
 // API v1 Routing
 app.use('/api/v1', apiRoutes);
 
