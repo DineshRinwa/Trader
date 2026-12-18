@@ -20,8 +20,8 @@ export function DayDetailView({
 }) {
   // Filter trades for this specific date
   const dayTrades = trades.filter((t) => t.dateClosed === dateString);
-  const dayNetPnL = dayTrades.reduce((sum, t) => sum + (t.netPnL || 0), 0);
-  const dayWins = dayTrades.filter((t) => t.netPnL > 0).length;
+  const dayNetPnL = dayTrades.reduce((sum, t) => sum + (Number(t.netPnL) || 0), 0);
+  const dayWins = dayTrades.filter((t) => Number(t.netPnL) > 0).length;
   const dayWinRate = dayTrades.length > 0 ? (dayWins / dayTrades.length) * 100 : 0;
   const dayFees = dayTrades.reduce((sum, t) => sum + Math.abs(Number(t.fees || 0)), 0);
 

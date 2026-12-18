@@ -8,10 +8,10 @@ process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
 
 const { Pool } = pkg;
 
-const isRemoteDb = ENV.DATABASE_URL?.includes('supabase.co') || 
-                   ENV.DATABASE_URL?.includes('pooler.supabase.com') || 
-                   ENV.DATABASE_URL?.includes('neon.tech') ||
-                   ENV.NODE_ENV === 'production';
+const isRemoteDb = ENV.DATABASE_URL?.includes('supabase.co') ||
+  ENV.DATABASE_URL?.includes('pooler.supabase.com') ||
+  ENV.DATABASE_URL?.includes('neon.tech') ||
+  ENV.NODE_ENV === 'production';
 
 export const pool = new Pool({
   connectionString: ENV.DATABASE_URL,
@@ -26,6 +26,13 @@ export const db = drizzle(pool, { schema });
 export async function testDbConnection() {
   try {
     const client = await pool.connect();
+    await client.query(`
+      ALTER TABLE trades ALTER COLUMN pattern_id DROP NOT NULL;
+      ALTER TABLE trades ADD COLUMN IF NOT EXISTS external_id text;
+      ALTER TABLE trades ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'manual';
+      ALTER TABLE trades ADD COLUMN IF NOT EXISTS metadata jsonb;
+      CREATE UNIQUE INDEX IF NOT EXISTS trades_external_id_idx ON trades (external_id);
+    `);
     console.log('✅ PostgreSQL database connected successfully.');
     client.release();
     return true;

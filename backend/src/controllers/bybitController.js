@@ -271,6 +271,7 @@ export const bybitController = {
    */
   async getAllArchived(req, res, next) {
     try {
+      await bybitService.ensureArchiveLoaded();
       const rawTrades = bybitService.loadArchive();
       const trades = enrichTradesWithRMultiple(rawTrades);
       const totalPnL = trades.reduce((sum, t) => sum + (Number(t.netPnL) || 0), 0);
@@ -335,7 +336,7 @@ export const bybitController = {
         });
       }
 
-      const result = bybitService.importBybitCsv(csvContent);
+      const result = await bybitService.importBybitCsv(csvContent);
 
       res.status(200).json({
         success: true,

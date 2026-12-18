@@ -36,8 +36,9 @@ export function WinRateCurveCard({ metrics, trades = [], strategyName = 'All Str
     let runningWins = 0;
 
     return sorted.map((t, index) => {
-      runningPnL += t.netPnL || 0;
-      if (t.netPnL > 0) runningWins++;
+      const pnl = Number(t.netPnL) || 0;
+      runningPnL += pnl;
+      if (pnl > 0) runningWins++;
 
       const rollingWinRate = ((runningWins / (index + 1)) * 100).toFixed(1);
 
@@ -45,7 +46,7 @@ export function WinRateCurveCard({ metrics, trades = [], strategyName = 'All Str
         index: index + 1,
         date: formatDate(t.dateClosed, 'MMM dd'),
         symbol: t.symbol,
-        netPnL: t.netPnL || 0,
+        netPnL: pnl,
         cumulativePnL: Number(runningPnL.toFixed(2)),
         rollingWinRate: Number(rollingWinRate),
       };

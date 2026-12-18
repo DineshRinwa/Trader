@@ -42,7 +42,7 @@ export function CalendarView({ trades = [], onSelectDate, variant = 'compact', h
         map.set(dateKey, { netPnL: 0, count: 0 });
       }
       const item = map.get(dateKey);
-      item.netPnL += trade.netPnL || 0;
+      item.netPnL += Number(trade.netPnL) || 0;
       item.count += 1;
     });
     return map;

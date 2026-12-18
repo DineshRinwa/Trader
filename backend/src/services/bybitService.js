@@ -6,10 +6,15 @@ import { Readable } from 'stream';
 import { loadBybitConfig, getBybitBaseUrl, isBybitConnected } from '../config/bybit.js';
 import { getDriveClient, loadTokens } from '../config/googleDrive.js';
 import { ENV } from '../config/env.js';
+import { isNotNull, sql } from 'drizzle-orm';
+import { db } from '../config/db.js';
+import { trades } from '../db/schema/trades.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ARCHIVE_FILE = path.resolve(__dirname, '../../.trades_archive.json');
+let archiveCache = null;
+let archiveLoadedFromDb = false;
 
 const RECV_WINDOW = '5000';
 
@@ -301,10 +306,10 @@ export const bybitService = {
           : new Date().toISOString().split('T')[0],
         timeClosed: !isNaN(dateObj.getTime())
           ? dateObj.toLocaleTimeString('en-US', {
-              hour: '2-digit',
-              minute: '2-digit',
-              second: '2-digit',
-            })
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+          })
           : '12:00:00 PM',
         rawBybit: item,
       };
@@ -400,6 +405,7 @@ export const bybitService = {
    * Correlates closed positions with executions to deduct exchange fees.
    */
   async getTradesForDate(dateString, category = 'linear') {
+    await this.ensureArchiveLoaded();
     // Construct local midnight to end-of-day timestamps in epoch ms
     const [year, month, day] = dateString.split('-').map(Number);
     const startOfDay = new Date(year, month - 1, day, 0, 0, 0, 0).getTime();
@@ -480,9 +486,106 @@ export const bybitService = {
   },
 
   /**
-   * Loads all permanently archived trades from local disk
+   * Ensures archived Bybit trades are loaded from the PostgreSQL trades table (with local JSON fallback/seed).
    */
-  loadArchive() {
+  async ensureArchiveLoaded() {
+    if (archiveLoadedFromDb && archiveCache !== null) return archiveCache;
+    try {
+      const rows = await db
+        .select()
+        .from(trades)
+        .where(isNotNull(trades.externalId));
+
+      if (rows.length > 0) {
+        archiveCache = rows.map((r) => ({
+          ...(r.metadata && typeof r.metadata === 'object' ? r.metadata : {}),
+          id: r.externalId,
+          patternId: r.patternId || r.metadata?.patternId || null,
+          symbol: r.symbol,
+          side: r.direction,
+          dateClosed: r.dateClosed,
+          entryPrice: Number(r.entry),
+          exitPrice: Number(r.exit),
+          qty: Number(r.quantity),
+          fee: Number(r.fees),
+          netPnL: Number(r.netPnL),
+          source: r.source || 'bybit_archive',
+        }));
+        archiveLoadedFromDb = true;
+        try {
+          fs.writeFileSync(ARCHIVE_FILE, JSON.stringify(archiveCache, null, 2), 'utf8');
+        } catch { }
+        return archiveCache;
+      }
+
+      // First run against an empty DB: seed trades table from local .trades_archive.json if present
+      const diskTrades = this.readArchiveFromDisk();
+      if (diskTrades.length > 0) {
+        archiveCache = diskTrades;
+        archiveLoadedFromDb = true;
+        await this.upsertArchiveToDb(diskTrades);
+        return archiveCache;
+      }
+
+      archiveCache = [];
+      archiveLoadedFromDb = true;
+      return archiveCache;
+    } catch (err) {
+      console.warn('[BybitService] Failed to load archive from trades table, using disk fallback:', err.message);
+      return this.readArchiveFromDisk();
+    }
+  },
+
+  async upsertArchiveToDb(items = []) {
+    if (!Array.isArray(items) || items.length === 0) return;
+    const chunkSize = 100;
+    for (let i = 0; i < items.length; i += chunkSize) {
+      const chunk = items.slice(i, i + chunkSize).map((t) => {
+        const externalId = String(t.id || `${t.symbol}_${t.closedTime || t.dateClosed}`);
+        const entryNum = Number(t.entryPrice ?? t.entry ?? 0) || 0;
+        const exitNum = Number(t.exitPrice ?? t.exit ?? 0) || 0;
+        const qtyNum = Number(t.qty ?? t.quantity ?? 0) || 0;
+        const feeNum = Number(t.fee ?? t.fees ?? 0) || 0;
+        const pnlNum = Number(t.netPnL ?? 0) || 0;
+        return {
+          externalId,
+          patternId: t.patternId || null,
+          source: String(t.source || 'bybit_archive'),
+          symbol: String(t.symbol || 'UNKNOWN').toUpperCase(),
+          direction: String(t.side || t.direction || 'LONG').toUpperCase(),
+          dateClosed: String(t.dateClosed || new Date().toISOString().slice(0, 10)),
+          entry: entryNum.toFixed(4),
+          exit: exitNum.toFixed(4),
+          quantity: qtyNum.toFixed(4),
+          fees: feeNum.toFixed(2),
+          stopLoss: t.stopLoss != null ? Number(t.stopLoss).toFixed(4) : null,
+          target: t.target != null ? Number(t.target).toFixed(4) : null,
+          netPnL: pnlNum.toFixed(2),
+          rMultiple: t.rMultiple != null ? Number(t.rMultiple).toFixed(2) : null,
+          notes: t.notes || null,
+          metadata: t,
+          updatedAt: new Date(),
+        };
+      });
+      await db
+        .insert(trades)
+        .values(chunk)
+        .onConflictDoUpdate({
+          target: trades.externalId,
+          set: {
+            entry: sql`excluded.entry`,
+            exit: sql`excluded.exit`,
+            quantity: sql`excluded.quantity`,
+            fees: sql`excluded.fees`,
+            netPnL: sql`excluded.net_pnl`,
+            metadata: sql`excluded.metadata`,
+            updatedAt: sql`excluded.updated_at`,
+          },
+        });
+    }
+  },
+
+  readArchiveFromDisk() {
     try {
       if (fs.existsSync(ARCHIVE_FILE)) {
         const raw = fs.readFileSync(ARCHIVE_FILE, 'utf8');
@@ -496,7 +599,15 @@ export const bybitService = {
   },
 
   /**
-   * Saves trades into permanent archival storage with deduplication (immune to Bybit 6-month purging)
+   * Loads all permanently archived trades (from DB cache or local disk)
+   */
+  loadArchive() {
+    if (archiveCache !== null) return archiveCache;
+    return this.readArchiveFromDisk();
+  },
+
+  /**
+   * Saves trades into permanent archival storage with deduplication (trades table + local disk cache)
    */
   archiveTrades(tradesList = []) {
     const existing = this.loadArchive();
@@ -510,17 +621,20 @@ export const bybitService = {
 
     let newCount = 0;
     let updatedExisting = false;
+    const changedItems = [];
     const nowIso = new Date().toISOString();
 
     // Deduplicate and append new trades (backfill openTime if missing on existing)
     tradesList.forEach((t) => {
       const key = t.id || `${t.symbol}_${t.closedTime || t.dateClosed}`;
       if (!tradeMap.has(key)) {
-        tradeMap.set(key, {
+        const item = {
           ...t,
           archivedAt: nowIso,
           isPermanent: true,
-        });
+        };
+        tradeMap.set(key, item);
+        changedItems.push(item);
         newCount++;
       } else {
         const prev = tradeMap.get(key);
@@ -532,7 +646,9 @@ export const bybitService = {
           updates.tradeMode = t.tradeMode;
         }
         if (Object.keys(updates).length > 0) {
-          tradeMap.set(key, { ...prev, ...updates });
+          const merged = { ...prev, ...updates };
+          tradeMap.set(key, merged);
+          changedItems.push(merged);
           updatedExisting = true;
         }
       }
@@ -540,7 +656,13 @@ export const bybitService = {
 
     const updatedList = Array.from(tradeMap.values());
     if (newCount > 0 || updatedExisting) {
-      fs.writeFileSync(ARCHIVE_FILE, JSON.stringify(updatedList, null, 2), 'utf8');
+      archiveCache = updatedList;
+      try {
+        fs.writeFileSync(ARCHIVE_FILE, JSON.stringify(updatedList, null, 2), 'utf8');
+      } catch { }
+      this.upsertArchiveToDb(changedItems).catch((err) => {
+        console.warn('[BybitService] Failed to persist archive to trades table:', err.message);
+      });
     }
 
     return {
@@ -554,6 +676,7 @@ export const bybitService = {
    * Automatically fetches recent Bybit trades across a lookback window and archives them permanently
    */
   async autoSyncAndArchive({ lookbackDays = 60, category = 'linear' } = {}) {
+    await this.ensureArchiveLoaded();
     const safeDays = Math.min(Math.max(Number(lookbackDays) || 60, 1), 180);
     const startTime = Date.now() - safeDays * 24 * 60 * 60 * 1000;
     const endTime = Date.now();
@@ -619,8 +742,8 @@ export const bybitService = {
       accountMarginMode === 'ISOLATED_MARGIN'
         ? 'Isolated'
         : accountMarginMode === 'PORTFOLIO_MARGIN'
-        ? 'Portfolio'
-        : 'Cross';
+          ? 'Portfolio'
+          : 'Cross';
 
     // 3. Correlate fees & real opening execution time
     const normalized = positions.map((pos) => {
@@ -668,7 +791,7 @@ export const bybitService = {
   /**
    * Imports historical Bybit CSV export (for trades older than 6 months exported from Bybit website)
    */
-  importBybitCsv(csvContent) {
+  async importBybitCsv(csvContent) {
     if (!csvContent || typeof csvContent !== 'string') {
       throw new Error('CSV content is required');
     }
@@ -734,6 +857,7 @@ export const bybitService = {
       });
     }
 
+    await this.ensureArchiveLoaded();
     const archiveRes = this.archiveTrades(parsedTrades);
     return {
       importedCount: archiveRes.newCount,
@@ -816,6 +940,7 @@ export const bybitService = {
     }
 
     // 2. Generate CSV content
+    await this.ensureArchiveLoaded();
     const csvContent = this.exportArchiveToCsv();
     const trades = this.loadArchive();
     const dateStamp = new Date().toISOString().slice(0, 10);
@@ -908,43 +1033,43 @@ export const bybitService = {
     );
 
     return activeRawPositions.map((p) => {
-        const posKey = `${p.symbol}_${p.positionIdx || 0}`;
-        const isIsolated =
-          Number(p.tradeMode) === 1 ||
-          p.isIsolated === true ||
-          accountMarginMode === 'ISOLATED_MARGIN';
-        const tradeMode = isIsolated
-          ? 'Isolated'
-          : accountMarginMode === 'PORTFOLIO_MARGIN'
+      const posKey = `${p.symbol}_${p.positionIdx || 0}`;
+      const isIsolated =
+        Number(p.tradeMode) === 1 ||
+        p.isIsolated === true ||
+        accountMarginMode === 'ISOLATED_MARGIN';
+      const tradeMode = isIsolated
+        ? 'Isolated'
+        : accountMarginMode === 'PORTFOLIO_MARGIN'
           ? 'Portfolio'
           : 'Cross';
 
-        return {
-          id: posKey,
-          symbol: p.symbol,
-          side: p.side?.toLowerCase() === 'buy' ? 'LONG' : 'SHORT',
-          size: parseFloat(p.size || '0'),
-          entryPrice: parseFloat(p.avgPrice || '0'),
-          markPrice: parseFloat(p.markPrice || '0'),
-          unrealisedPnl: parseFloat(p.unrealisedPnl || '0'),
-          leverage: parseFloat(p.leverage || '1'),
-          positionValue: parseFloat(p.positionValue || '0'),
-          positionIM:
-            parseFloat(p.positionIM || '0') ||
-            (parseFloat(p.leverage || '1') > 0
-              ? parseFloat(p.positionValue || '0') / parseFloat(p.leverage || '1')
-              : 0),
-          tradeMode,
-          curRealisedPnl: parseFloat(p.curRealisedPnl || '0'),
-          takeProfit: parseFloat(p.takeProfit || '0') || null,
-          stopLoss: parseFloat(p.stopLoss || '0') || null,
-          liqPrice: parseFloat(p.liqPrice || '0') || null,
-          createdTime:
-            openTimeByPosition.get(posKey) ||
-            parseInt(p.updatedTime || p.createdTime || Date.now(), 10),
-          updatedTime: parseInt(p.updatedTime || Date.now(), 10),
-        };
-      });
+      return {
+        id: posKey,
+        symbol: p.symbol,
+        side: p.side?.toLowerCase() === 'buy' ? 'LONG' : 'SHORT',
+        size: parseFloat(p.size || '0'),
+        entryPrice: parseFloat(p.avgPrice || '0'),
+        markPrice: parseFloat(p.markPrice || '0'),
+        unrealisedPnl: parseFloat(p.unrealisedPnl || '0'),
+        leverage: parseFloat(p.leverage || '1'),
+        positionValue: parseFloat(p.positionValue || '0'),
+        positionIM:
+          parseFloat(p.positionIM || '0') ||
+          (parseFloat(p.leverage || '1') > 0
+            ? parseFloat(p.positionValue || '0') / parseFloat(p.leverage || '1')
+            : 0),
+        tradeMode,
+        curRealisedPnl: parseFloat(p.curRealisedPnl || '0'),
+        takeProfit: parseFloat(p.takeProfit || '0') || null,
+        stopLoss: parseFloat(p.stopLoss || '0') || null,
+        liqPrice: parseFloat(p.liqPrice || '0') || null,
+        createdTime:
+          openTimeByPosition.get(posKey) ||
+          parseInt(p.updatedTime || p.createdTime || Date.now(), 10),
+        updatedTime: parseInt(p.updatedTime || Date.now(), 10),
+      };
+    });
   },
 
   /**

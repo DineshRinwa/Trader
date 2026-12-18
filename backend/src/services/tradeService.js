@@ -34,7 +34,8 @@ export const tradeService = {
       console.warn('[TradeService] Database query failed or offline, using archive data:', dbErr.message);
     }
 
-    // Load permanent archive trades
+    // Load permanent archive trades (synced from PostgreSQL trades table)
+    await bybitService.ensureArchiveLoaded();
     const archived = bybitService.loadArchive();
     const tradeMap = new Map();
 
@@ -91,9 +92,19 @@ export const tradeService = {
       });
     });
 
-    // DB trades take precedence (preserve patterns and custom notes)
+    // DB trades take precedence (preserve patterns and custom notes; map Bybit rows by externalId to avoid duplicates)
     (dbList || []).forEach((t) => {
-      tradeMap.set(t.id, t);
+      if (t.externalId) {
+        const existing = tradeMap.get(t.externalId) || {};
+        tradeMap.set(t.externalId, {
+          ...existing,
+          id: t.externalId,
+          patternId: t.patternId || existing.patternId || null,
+          notes: t.notes ?? existing.notes,
+        });
+      } else {
+        tradeMap.set(t.id, t);
+      }
     });
 
     let combined = Array.from(tradeMap.values());
