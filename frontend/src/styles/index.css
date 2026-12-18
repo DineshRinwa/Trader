@@ -1,0 +1,210 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+
+    --color-profit: #10B981;
+    --color-profit-deep: #047857;
+    --color-loss: #EF4444;
+    --color-loss-deep: #B91C1C;
+    --color-warning: #D97706;
+
+    --background: #E5E5E2;
+    --foreground: #0A0A0A;
+    --card: #FFFFFF;
+    --card-foreground: #0A0A0A;
+    --popover: #FFFFFF;
+    --popover-foreground: #0A0A0A;
+    --primary: #0A0A0A;
+    --primary-foreground: #FFFFFF;
+    --secondary: #E5E5E2;
+    --secondary-foreground: #1C1C1A;
+    --muted: #F2F2EE;
+    --muted-foreground: #5C5C58;
+    --accent: #F2F2EE;
+    --accent-foreground: #0A0A0A;
+    --destructive: #BA1A1A;
+    --destructive-foreground: #FFFFFF;
+    --border: #D6D6D0;
+    --input: #D6D6D0;
+    --ring: #0A0A0A;
+
+    --surface-low: #F7F7F5;
+    --surface-high: #E8E8E4;
+    --profit-text: #047857;
+    --loss-text: #B91C1C;
+    --profit-surface: #DCFCE7;
+    --on-profit-surface: #065F46;
+    --loss-surface: #FEE2E2;
+    --on-loss-surface: #991B1B;
+
+    --chart-1: #10B981;
+    --chart-2: #047857;
+    --chart-3: #52524E;
+    --chart-4: #D97706;
+    --chart-5: #EF4444;
+
+    --profit: var(--color-profit);
+    --loss: var(--color-loss);
+
+    --radius: 12px;
+    --shadow-card: 0 1px 3px rgb(10 10 10 / 4%);
+    --shadow-popover: 0 12px 32px rgb(10 10 10 / 12%);
+    --shadow-modal: 0 24px 64px rgb(10 10 10 / 18%);
+  }
+
+  .dark {
+    color-scheme: dark;
+
+    --background: #0E0E10;
+    --foreground: #F4F4F5;
+    --card: #18181B;
+    --card-foreground: #F4F4F5;
+    --popover: #18181B;
+    --popover-foreground: #F4F4F5;
+    --primary: #F4F4F5;
+    --primary-foreground: #0A0A0A;
+    --secondary: #27272A;
+    --secondary-foreground: #D4D4D8;
+    --muted: #222226;
+    --muted-foreground: #A1A1AA;
+    --accent: #222226;
+    --accent-foreground: #F4F4F5;
+    --destructive: #EF4444;
+    --destructive-foreground: #FFFFFF;
+    --border: #27272A;
+    --input: #27272A;
+    --ring: #F4F4F5;
+
+    --surface-low: #141416;
+    --surface-high: #2C2C31;
+    --profit-text: #10B981;
+    --loss-text: #EF4444;
+    --profit-surface: #064E3B;
+    --on-profit-surface: #A7F3D0;
+    --loss-surface: #450A0A;
+    --on-loss-surface: #FECACA;
+
+    --shadow-card: 0 1px 3px rgb(0 0 0 / 24%);
+    --shadow-popover: 0 12px 32px rgb(0 0 0 / 40%);
+    --shadow-modal: 0 24px 64px rgb(0 0 0 / 52%);
+  }
+
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    background: var(--background);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    min-width: 320px;
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: "Urbanist", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    margin: 0;
+    padding: 0;
+    overflow-x: hidden;
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+  }
+
+  /* Focus rings are handled explicitly per interactive control (Button, Input, Select, Dropdown, links) */
+}
+
+main:focus,
+main:focus-visible,
+[role="dialog"]:focus,
+[role="dialog"]:focus-visible,
+[tabindex="-1"]:focus,
+[tabindex="-1"]:focus-visible,
+.recharts-wrapper:focus,
+.recharts-wrapper:focus-visible,
+.recharts-surface:focus,
+.recharts-surface:focus-visible {
+  outline: none !important;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--muted);
+}
+
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(255 255 255 / 12%),
+    transparent
+  );
+  animation: skeleton-shimmer 1.5s ease-in-out infinite;
+}
+
+@keyframes skeleton-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes scale-in {
+  from { opacity: 0; transform: translateY(4px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.animate-fade-in {
+  animation: fade-in 180ms ease-out;
+}
+
+.animate-scale-in {
+  animation: scale-in 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after {
+    animation: none;
+  }
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,444 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Performance Analytics — Talmo Trade</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'profit': '#10B981',
+        'profit-deep': '#047857',
+        'loss': '#EF4444',
+        'loss-deep': '#B91C1C',
+        'warning': '#D97706',
+        'light-primary': '#0A0A0A',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#18181B',
+        'light-on-primary-container': '#A1A1AA',
+        'light-secondary': '#52524E',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E5E5E2',
+        'light-on-secondary-container': '#1C1C1A',
+        'light-background': '#E5E5E2',
+        'light-on-background': '#0A0A0A',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#0A0A0A',
+        'light-surface-container-low': '#F7F7F5',
+        'light-surface-container': '#F2F2EE',
+        'light-surface-container-high': '#E8E8E4',
+        'light-on-surface-variant': '#5C5C58',
+        'light-outline': '#71716C',
+        'light-outline-variant': '#D6D6D0',
+        'light-profit-surface': '#ECFDF5',
+        'light-on-profit-surface': '#065F46',
+        'light-loss-surface': '#FEF2F2',
+        'light-on-loss-surface': '#991B1B',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'dark-primary': '#F4F4F5',
+        'dark-on-primary': '#0A0A0A',
+        'dark-primary-container': '#27272A',
+        'dark-on-primary-container': '#E4E4E7',
+        'dark-secondary': '#A1A1AA',
+        'dark-on-secondary': '#18181B',
+        'dark-secondary-container': '#27272A',
+        'dark-on-secondary-container': '#D4D4D8',
+        'dark-background': '#0E0E10',
+        'dark-on-background': '#F4F4F5',
+        'dark-surface': '#18181B',
+        'dark-on-surface': '#F4F4F5',
+        'dark-surface-container-low': '#141416',
+        'dark-surface-container': '#222226',
+        'dark-surface-container-high': '#2C2C31',
+        'dark-on-surface-variant': '#A1A1AA',
+        'dark-outline': '#71717A',
+        'dark-outline-variant': '#27272A',
+        'dark-profit-surface': '#064E3B',
+        'dark-on-profit-surface': '#A7F3D0',
+        'dark-loss-surface': '#450A0A',
+        'dark-on-loss-surface': '#FECACA',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Urbanist"', 'sans-serif'],
+        'headline': ['"Urbanist"', 'sans-serif'],
+        'title': ['"Urbanist"', 'sans-serif'],
+        'body': ['"Urbanist"', 'sans-serif'],
+        'label': ['"Urbanist"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '46px', letterSpacing: '-0.025em', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.02em', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.015em', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', fontWeight: '400' }],
+        'body-md': ['13px', { lineHeight: '19px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.03em', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+        'mono-sm': ['11px', { lineHeight: '15px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '220ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500&amp;family=Urbanist:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+  <script>
+    (function () {
+      try {
+        if (localStorage.getItem('talmo-theme') === 'dark') {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body class="min-h-[1024px] bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body antialiased transition-colors duration-state-change ease-state-change" data-stitch-vh="min-h-[1024px]===min-h-screen">
+  <div class="min-h-[1024px] max-w-[1360px] mx-auto px-4 md:px-page-margin py-gutter-lg flex flex-col gap-gutter-lg" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Floating Pill Top Navigation Bar (Identical Shell to Dashboard) -->
+    <header class="flex flex-wrap items-center justify-between gap-gutter-md">
+      <!-- Brand Mark -->
+      <div class="flex items-center gap-gutter-sm">
+        <div class="w-10 h-10 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">trending_up</span>
+        </div>
+        <div class="flex flex-col">
+          <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-background dark:text-dark-on-background leading-tight">Talmo Trade</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Bybit Journal</span>
+        </div>
+      </div>
+
+      <!-- Center Floating Pill Nav (Analytics active) -->
+      <nav aria-label="Primary navigation" class="hidden lg:flex items-center gap-1 p-1.5 rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant">
+        <a href="#dashboard" class="inline-flex items-center gap-2 px-4 py-2 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Dashboard</span>
+        </a>
+        <a href="#calendar" class="inline-flex items-center gap-2 px-4 py-2 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">calendar_today</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Calendar</span>
+        </a>
+        <a href="#analytics" aria-current="page" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">bar_chart</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Analytics</span>
+        </a>
+        <a href="#setups" class="inline-flex items-center gap-2 px-4 py-2 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">layers</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Setups</span>
+        </a>
+        <a href="#risk" class="inline-flex items-center gap-2 px-4 py-2 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">shield</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Risk Profile</span>
+        </a>
+      </nav>
+
+      <!-- Right Utility Cluster -->
+      <div class="flex items-center gap-gutter-sm">
+        <div class="hidden sm:inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant">
+          <span class="w-2 h-2 rounded-full bg-profit shrink-0" aria-hidden="true"></span>
+          <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Bybit</span>
+          <span data-design-text-token="mono-md" class="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums">+$206,957.60</span>
+        </div>
+
+        <button id="theme-toggle" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Toggle light or dark theme" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[18px] dark:hidden" aria-hidden="true">dark_mode</span>
+          <span class="material-symbols-outlined text-[18px] hidden dark:inline-block" aria-hidden="true">light_mode</span>
+        </button>
+
+        <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-5 py-2.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:opacity-90 transition-opacity duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Log Trade</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex flex-col gap-gutter-lg">
+
+      <!-- Page Header & Actions Row -->
+      <section class="flex flex-col md:flex-row md:items-end justify-between gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="display-lg" class="font-display text-display-lg-mobile md:text-display-lg text-light-on-background dark:text-dark-on-background">Performance Analytics</h1>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+            49 archived trades · 65.3% win rate · 2x Safe ($0 Cost) redundancy
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-gutter-sm">
+          <button data-component-id="chip-filter" data-component-type="chip" data-component-variant="filter" aria-pressed="false" type="button" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[16px] text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">layers</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">Strategy: All Strategies</span>
+            <span class="material-symbols-outlined text-[16px] text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">expand_more</span>
+          </button>
+
+          <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-4 py-2 rounded-full bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">cloud_upload</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Backup to Google Drive</span>
+          </button>
+
+          <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-4 py-2 rounded-full bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">upload_file</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Import Bybit CSV (&gt;6 Mo)</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 4-Column KPI Strip -->
+      <section aria-label="Lifetime performance metrics" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
+        <!-- 1. Focal Obsidian Card: Lifetime Net P&L -->
+        <article data-component-id="card-filled" data-component-type="card" data-component-variant="filled" class="h-full rounded-xl bg-light-primary-container dark:bg-dark-surface-container-high border border-light-primary-container dark:border-dark-outline-variant p-gutter-lg flex flex-col justify-between gap-gutter-md">
+          <header class="flex items-start justify-between gap-gutter-sm">
+            <div>
+              <h2 data-design-text-token="label-md" class="font-label text-label-md text-light-on-primary-container dark:text-dark-on-surface-variant">Lifetime Net P&amp;L</h2>
+              <p data-design-text-token="headline-lg" class="font-headline text-headline-lg text-profit tabular-nums mt-1">+$5,476.84</p>
+            </div>
+            <span class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-dark-surface-container text-light-on-primary shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">account_balance_wallet</span>
+            </span>
+          </header>
+          <div class="flex items-center justify-between pt-3 border-t border-dark-outline-variant">
+            <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-primary-container dark:text-dark-on-surface-variant">All archived trades</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm px-2.5 py-1 rounded-full bg-dark-surface-container text-light-on-primary tabular-nums">32W · 17L</span>
+          </div>
+        </article>
+
+        <!-- 2. Archived Trades -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col justify-between gap-gutter-md">
+          <header class="flex items-start justify-between gap-gutter-sm">
+            <div>
+              <h2 data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Archived Trades</h2>
+              <p data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface tabular-nums mt-1">49</p>
+            </div>
+            <span class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">inventory_2</span>
+            </span>
+          </header>
+          <div class="flex items-center justify-between pt-3 border-t border-light-outline-variant dark:border-dark-outline-variant">
+            <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Lifetime captured</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm px-2.5 py-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface">Bybit Sync</span>
+          </div>
+        </article>
+
+        <!-- 3. Win Rate -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col justify-between gap-gutter-md">
+          <header class="flex items-start justify-between gap-gutter-sm">
+            <div>
+              <h2 data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Win Rate</h2>
+              <p data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface tabular-nums mt-1">65.3%</p>
+            </div>
+            <span class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">percent</span>
+            </span>
+          </header>
+          <div class="flex items-center justify-between pt-3 border-t border-light-outline-variant dark:border-dark-outline-variant">
+            <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">32W / 17L</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm px-2.5 py-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface tabular-nums">49 Trades</span>
+          </div>
+        </article>
+
+        <!-- 4. Data Redundancy -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col justify-between gap-gutter-md">
+          <header class="flex items-start justify-between gap-gutter-sm">
+            <div>
+              <h2 data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Data Redundancy</h2>
+              <p data-design-text-token="headline-md" class="font-headline text-headline-md text-profit-deep dark:text-profit mt-1.5">2x Safe ($0 Cost)</p>
+            </div>
+            <span class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-profit-surface dark:bg-dark-profit-surface text-light-on-profit-surface dark:text-dark-on-profit-surface shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">check_circle</span>
+            </span>
+          </header>
+          <div class="flex items-center justify-between pt-3 border-t border-light-outline-variant dark:border-dark-outline-variant">
+            <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Disk + Google Drive</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm px-2.5 py-1 rounded-full bg-light-profit-surface dark:bg-dark-profit-surface text-light-on-profit-surface dark:text-dark-on-profit-surface">Synced</span>
+          </div>
+        </article>
+      </section>
+
+      <!-- Cumulative P&L & Trade Trajectory Chart Card -->
+      <section data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-lg">
+        <header class="flex flex-wrap items-center justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">show_chart</span>
+            </span>
+            <div>
+              <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">Cumulative P&amp;L &amp; Trade Trajectory</h2>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Bars indicate individual trade outcomes, line illustrates cumulative equity</p>
+            </div>
+          </div>
+
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm px-3.5 py-1.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface tabular-nums">49 Trades Plotted</span>
+        </header>
+
+        <!-- Combo Bar + Equity Line Chart -->
+        <div class="w-full h-96 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-5">
+          <svg viewBox="0 0 1120 340" class="w-full h-full overflow-visible" role="img" aria-label="Cumulative P&amp;L and individual trade bars from October 5 to December 7">
+            <defs>
+              <linearGradient id="trajFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#10B981" stop-opacity="0.16"></stop>
+                <stop offset="100%" stop-color="#10B981" stop-opacity="0.0"></stop>
+              </linearGradient>
+            </defs>
+
+            <!-- Y-Axis Gridlines & Labels -->
+            <g class="text-light-on-surface-variant dark:text-dark-on-surface-variant" fill="currentColor" font-family="JetBrains Mono, monospace" font-size="11">
+              <line x1="64" y1="24" x2="1100" y2="24" stroke="currentColor" stroke-opacity="0.15" stroke-dasharray="4 4"></line>
+              <text x="0" y="28">$13.5K</text>
+              <line x1="64" y1="90" x2="1100" y2="90" stroke="currentColor" stroke-opacity="0.15" stroke-dasharray="4 4"></line>
+              <text x="0" y="94">$9K</text>
+              <line x1="64" y1="156" x2="1100" y2="156" stroke="currentColor" stroke-opacity="0.15" stroke-dasharray="4 4"></line>
+              <text x="0" y="160">$4.5K</text>
+              <line x1="64" y1="222" x2="1100" y2="222" stroke="currentColor" stroke-opacity="0.35"></line>
+              <text x="0" y="226">$0</text>
+              <line x1="64" y1="288" x2="1100" y2="288" stroke="currentColor" stroke-opacity="0.15" stroke-dasharray="4 4"></line>
+              <text x="0" y="292">-$4.5K</text>
+            </g>
+
+            <!-- Individual Trade Outcome Bars (Green = Win, Coral-Red = Loss) -->
+            <g>
+              <rect x="85" y="220" width="14" height="2" rx="2" fill="#10B981"></rect>
+              <rect x="115" y="222" width="14" height="4" rx="2" fill="#EF4444"></rect>
+              <rect x="145" y="206" width="14" height="16" rx="2" fill="#10B981"></rect>
+              <rect x="175" y="216" width="14" height="6" rx="2" fill="#10B981"></rect>
+              <rect x="205" y="218" width="14" height="4" rx="2" fill="#10B981"></rect>
+              <rect x="235" y="215" width="14" height="7" rx="2" fill="#10B981"></rect>
+              <rect x="265" y="214" width="14" height="8" rx="2" fill="#10B981"></rect>
+              <rect x="295" y="208" width="14" height="14" rx="2" fill="#10B981"></rect>
+              <rect x="325" y="217" width="14" height="5" rx="2" fill="#10B981"></rect>
+              <rect x="355" y="204" width="14" height="18" rx="2" fill="#10B981"></rect>
+              <rect x="385" y="202" width="14" height="20" rx="2" fill="#10B981"></rect>
+              <rect x="415" y="222" width="14" height="32" rx="2" fill="#EF4444"></rect>
+              <rect x="445" y="186" width="14" height="36" rx="2" fill="#10B981"></rect>
+              <rect x="475" y="202" width="14" height="20" rx="2" fill="#10B981"></rect>
+              <rect x="505" y="219" width="14" height="3" rx="2" fill="#10B981"></rect>
+              <rect x="535" y="218" width="14" height="4" rx="2" fill="#10B981"></rect>
+              <rect x="565" y="217" width="14" height="5" rx="2" fill="#10B981"></rect>
+              <rect x="595" y="220" width="14" height="2" rx="2" fill="#10B981"></rect>
+              <rect x="625" y="208" width="14" height="14" rx="2" fill="#10B981"></rect>
+              <rect x="655" y="222" width="14" height="11" rx="2" fill="#EF4444"></rect>
+              <rect x="685" y="222" width="14" height="6" rx="2" fill="#EF4444"></rect>
+              <rect x="715" y="210" width="14" height="12" rx="2" fill="#10B981"></rect>
+              <rect x="745" y="218" width="14" height="4" rx="2" fill="#10B981"></rect>
+              <rect x="775" y="219" width="14" height="3" rx="2" fill="#10B981"></rect>
+              <rect x="805" y="196" width="14" height="26" rx="2" fill="#10B981"></rect>
+              <rect x="835" y="222" width="14" height="54" rx="2" fill="#EF4444"></rect>
+              <rect x="865" y="206" width="14" height="16" rx="2" fill="#10B981"></rect>
+              <rect x="895" y="222" width="14" height="5" rx="2" fill="#EF4444"></rect>
+              <rect x="925" y="218" width="14" height="4" rx="2" fill="#10B981"></rect>
+              <rect x="955" y="208" width="14" height="14" rx="2" fill="#10B981"></rect>
+              <rect x="985" y="216" width="14" height="6" rx="2" fill="#10B981"></rect>
+              <rect x="1015" y="222" width="14" height="8" rx="2" fill="#EF4444"></rect>
+              <rect x="1045" y="222" width="14" height="10" rx="2" fill="#EF4444"></rect>
+              <rect x="1075" y="218" width="14" height="4" rx="2" fill="#10B981"></rect>
+            </g>
+
+            <!-- Cumulative Equity Curve -->
+            <path d="M 92 222 L 122 226 L 152 210 L 182 204 L 212 200 L 242 193 L 272 185 L 302 171 L 332 166 L 362 148 L 392 128 L 422 160 L 452 124 L 482 120 L 512 117 L 542 113 L 572 108 L 602 106 L 632 92 L 662 103 L 692 109 L 722 97 L 752 93 L 782 90 L 812 64 L 842 118 L 872 102 L 902 107 L 932 103 L 962 89 L 992 83 L 1022 91 L 1052 101 L 1082 142 L 1082 222 Z" fill="url(#trajFill)"></path>
+            <path d="M 92 222 L 122 226 L 152 210 L 182 204 L 212 200 L 242 193 L 272 185 L 302 171 L 332 166 L 362 148 L 392 128 L 422 160 L 452 124 L 482 120 L 512 117 L 542 113 L 572 108 L 602 106 L 632 92 L 662 103 L 692 109 L 722 97 L 752 93 L 782 90 L 812 64 L 842 118 L 872 102 L 902 107 L 932 103 L 962 89 L 992 83 L 1022 91 L 1052 101 L 1082 142" fill="none" stroke="#10B981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+
+            <!-- Key Trajectory Dots -->
+            <g fill="#10B981">
+              <circle cx="92" cy="222" r="3.5"></circle>
+              <circle cx="152" cy="210" r="3.5"></circle>
+              <circle cx="242" cy="193" r="3.5"></circle>
+              <circle cx="302" cy="171" r="3.5"></circle>
+              <circle cx="392" cy="128" r="3.5"></circle>
+              <circle cx="422" cy="160" r="3.5" fill="#EF4444"></circle>
+              <circle cx="452" cy="124" r="3.5"></circle>
+              <circle cx="542" cy="113" r="3.5"></circle>
+              <circle cx="632" cy="92" r="3.5"></circle>
+              <circle cx="722" cy="97" r="3.5"></circle>
+              <circle cx="812" cy="64" r="4"></circle>
+              <circle cx="842" cy="118" r="4" fill="#EF4444"></circle>
+              <circle cx="962" cy="89" r="3.5"></circle>
+              <circle cx="1082" cy="142" r="4"></circle>
+            </g>
+
+            <!-- X-Axis Dates -->
+            <g class="text-light-on-surface-variant dark:text-dark-on-surface-variant" fill="currentColor" font-family="JetBrains Mono, monospace" font-size="11">
+              <text x="80" y="325">Oct 05</text>
+              <text x="195" y="325">Oct 18</text>
+              <text x="310" y="325">Nov 06</text>
+              <text x="425" y="325">Nov 15</text>
+              <text x="540" y="325">Nov 24</text>
+              <text x="655" y="325">Nov 27</text>
+              <text x="770" y="325">Dec 01</text>
+              <text x="885" y="325">Dec 03</text>
+              <text x="1040" y="325">Dec 07</text>
+            </g>
+          </svg>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      var btn = document.getElementById('theme-toggle');
+      if (!btn) return;
+      btn.addEventListener('click', function () {
+        var isDark = document.documentElement.classList.toggle('dark');
+        try {
+          localStorage.setItem('talmo-theme', isDark ? 'dark' : 'light');
+        } catch (e) {}
+      });
+    })();
+  </script>
+
+
+</body></html>

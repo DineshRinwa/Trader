@@ -1,0 +1,12 @@
+node_modules
+.env
+.env.*
+!.env.example
+.google_tokens.json
+.trades_archive.json
+.bybit_config.json
+uploads/
+npm-debug.log*
+yarn-debug.log*
+.DS_Store
+
