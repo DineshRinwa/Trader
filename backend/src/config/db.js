@@ -35,6 +35,8 @@ export async function testDbConnection() {
     `);
     console.log('✅ PostgreSQL database connected successfully.');
     client.release();
+    const { initDriveTokensFromDb } = await import('./googleDrive.js');
+    await initDriveTokensFromDb();
     return true;
   } catch (error) {
     console.warn('⚠️  Could not connect to PostgreSQL database:', error.message);

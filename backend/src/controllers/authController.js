@@ -1,12 +1,5 @@
-import { oauth2Client, DRIVE_SCOPES, saveTokens, isDriveConnected } from '../config/googleDrive.js';
+import { oauth2Client, DRIVE_SCOPES, saveTokens, clearTokens, isDriveConnected } from '../config/googleDrive.js';
 import { ENV } from '../config/env.js';
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const TOKENS_PATH = path.resolve(__dirname, '../../.google_tokens.json');
 
 export const authController = {
   /**
@@ -43,7 +36,7 @@ export const authController = {
       }
 
       const { tokens } = await oauth2Client.getToken(code);
-      saveTokens(tokens);
+      await saveTokens(tokens);
 
       res.redirect(`${ENV.CLIENT_URL}?drive_connected=true`);
     } catch (err) {
@@ -55,11 +48,9 @@ export const authController = {
   /**
    * Disconnects Google Drive by removing saved tokens
    */
-  disconnectDrive(req, res) {
+  async disconnectDrive(req, res) {
     try {
-      if (fs.existsSync(TOKENS_PATH)) {
-        fs.unlinkSync(TOKENS_PATH);
-      }
+      await clearTokens();
       res.json({ success: true, message: 'Google Drive disconnected successfully' });
     } catch (err) {
       res.status(500).json({ success: false, error: { message: err.message } });
