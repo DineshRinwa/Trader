@@ -2,33 +2,12 @@ import React from 'react';
 import { formatCurrency, formatPercent, formatNumber, formatRMultiple } from '@/utils/formatters';
 import { DollarSign, Percent, BarChart2, ShieldCheck, Scale } from 'lucide-react';
 import { cn } from '@/utils/cn';
-import { Skeleton } from '@/components/ui/Skeleton';
+import { KpiStripSkeleton } from '@/components/ui/Skeleton';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 
 export function KpiOverview({ metrics, isLoading = false }) {
   if (isLoading) {
-    return (
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 font-sans" aria-label="Loading KPI metrics">
-        {[0, 1, 2, 3, 4].map((idx) => (
-          <div
-            key={idx}
-            className="p-6 rounded-xl border border-border bg-card shadow-card space-y-4"
-          >
-            <div className="flex items-start justify-between">
-              <div className="space-y-2">
-                <Skeleton className="h-3.5 w-20" />
-                <Skeleton className="h-8 w-28" />
-              </div>
-              <Skeleton className="h-9 w-9 rounded-full" />
-            </div>
-            <div className="pt-3 border-t border-border flex items-center justify-between">
-              <Skeleton className="h-3.5 w-16" />
-              <Skeleton className="h-6 w-16 rounded-full" />
-            </div>
-          </div>
-        ))}
-      </div>
-    );
+    return <KpiStripSkeleton count={5} />;
   }
 
   const {

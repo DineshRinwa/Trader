@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { FilterProvider, useFilters } from '@/context/FilterContext';
 import { ThemeProvider } from '@/context/ThemeContext';
+import { ToastProvider, useToast } from '@/context/ToastContext';
 import { GlobalDataProvider, useGlobalData } from '@/context/GlobalDataContext';
 import { GlobalErrorBoundary } from '@/components/feedback/GlobalErrorBoundary';
 import { ServerFailureView } from '@/components/feedback/ServerFailureView';
@@ -25,7 +26,7 @@ import { tradeService } from '@/services/tradeService';
 import { bybitService } from '@/services/bybitService';
 import { calculatePerformanceMetrics } from '@/utils/calculations';
 import { useDisclosure } from '@/hooks/useDisclosure';
-import { WifiOff, RefreshCw, AlertCircle, CheckCircle2, Layers, Clock, Download } from 'lucide-react';
+import { WifiOff, RefreshCw, Layers, Clock, Download } from 'lucide-react';
 import { driveService } from '@/services/driveService';
 
 function MainAppLayout() {
@@ -42,15 +43,13 @@ function MainAppLayout() {
       ? dateParam
       : new Date().toISOString().split('T')[0];
   });
+  const toast = useToast();
   const [isLoading, setIsLoading] = useState(true);
-  const [actionError, setActionError] = useState(null);
   const [patternToEdit, setPatternToEdit] = useState(null);
   const [selectedJournalOrder, setSelectedJournalOrder] = useState(null);
   const [selectedJournalTrade, setSelectedJournalTrade] = useState(null);
   const [notesFilterDate, setNotesFilterDate] = useState(null);
   const [driveStatus, setDriveStatus] = useState({ connected: false, checking: true, folderId: null });
-  const [driveSuccessToast, setDriveSuccessToast] = useState(null);
-  const [autoSyncToast, setAutoSyncToast] = useState(null);
   const [isAutoSyncing, setIsAutoSyncing] = useState(false);
   const [lastSyncAt, setLastSyncAt] = useState(null);
   const tradesSignatureRef = useRef('');
@@ -62,11 +61,17 @@ function MainAppLayout() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('drive_connected') === 'true') {
-      setDriveSuccessToast('Google Drive connected successfully! Charts will now sync to your folder.');
+      toast.success({
+        title: 'Google Drive Connected',
+        message: 'Charts will now sync to your folder.',
+        duration: 6000,
+      });
       window.history.replaceState({}, document.title, window.location.pathname);
-      setTimeout(() => setDriveSuccessToast(null), 6000);
     } else if (params.get('auth_error')) {
-      setActionError(`Google OAuth Error: ${params.get('auth_error')}`);
+      toast.error({
+        title: 'Google OAuth Error',
+        message: params.get('auth_error'),
+      });
       window.history.replaceState({}, document.title, window.location.pathname);
     }
 
@@ -121,7 +126,6 @@ function MainAppLayout() {
   // Load production patterns & trades (merging database with permanent Bybit archive)
   const loadData = useCallback(async () => {
     setIsLoading(true);
-    setActionError(null);
     try {
       const [loadedPatterns, loadedTrades, archiveRes] = await Promise.all([
         patternService.getAll().catch(() => []),
@@ -209,8 +213,7 @@ function MainAppLayout() {
         setLastSyncAt(new Date().toISOString());
 
         if (prevCount > 0 && diff > 0) {
-          setAutoSyncToast(`Auto-synced ${diff} new trade${diff > 1 ? 's' : ''} from Bybit`);
-          setTimeout(() => setAutoSyncToast(null), 5000);
+          toast.success(`Auto-synced ${diff} new trade${diff > 1 ? 's' : ''} from Bybit`);
         }
       }
     } catch (err) {
@@ -324,6 +327,10 @@ function MainAppLayout() {
   ], []);
 
   const handleExportCsv = useCallback(() => {
+    if (!filteredTrades || filteredTrades.length === 0) {
+      toast.warning('No trades to export for the selected filters.');
+      return;
+    }
     const headers = ['Date', 'Symbol', 'Direction', 'Entry', 'Exit', 'Quantity', 'Net PnL', 'R Multiple'];
     const rows = filteredTrades.map((t) => [
       t.dateClosed,
@@ -343,7 +350,8 @@ function MainAppLayout() {
     a.download = `nag-funds-trades-${new Date().toISOString().split('T')[0]}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-  }, [filteredTrades]);
+    toast.success(`Exported ${filteredTrades.length} trade${filteredTrades.length === 1 ? '' : 's'} to CSV.`);
+  }, [filteredTrades, toast]);
 
   // Handlers for Pattern CRUD (Create, Read, Update, Delete, Archive)
   const handleOpenAddPattern = () => {
@@ -358,62 +366,64 @@ function MainAppLayout() {
 
   const handleSaveOrUpdatePattern = async (formData, isEdit, id) => {
     try {
-      setActionError(null);
       if (isEdit && id) {
         const updated = await patternService.update(id, formData);
         setPatterns((prev) =>
           prev.map((p) => (p.id === id ? { ...p, ...formData, ...updated } : p))
         );
+        toast.success('Strategy updated');
       } else {
         const saved = await patternService.create(formData);
         setPatterns((prev) => [...prev, saved]);
+        toast.success('Strategy created');
       }
       setPatternToEdit(null);
     } catch (err) {
       console.error('[Pattern] Save/Update failed:', err);
-      setActionError(`Failed to save strategy: ${err.message}`);
+      toast.error(`Failed to save strategy: ${err.message}`);
     }
   };
 
   const handleDeletePattern = async (id) => {
     try {
-      setActionError(null);
       await patternService.delete(id);
       setPatterns((prev) => prev.filter((p) => p.id !== id));
+      toast.success('Strategy deleted');
       if (selectedPatternId === id) {
         window.location.reload();
       }
     } catch (err) {
       console.error('[Pattern] Delete failed:', err);
-      setActionError(`Failed to delete strategy: ${err.message}`);
+      toast.error(`Failed to delete strategy: ${err.message}`);
     }
   };
 
   const handleToggleArchive = async (id, isArchived) => {
     try {
-      setActionError(null);
       if (isArchived) {
         await patternService.unarchive(id);
         setPatterns((prev) => prev.map((p) => (p.id === id ? { ...p, isArchived: false } : p)));
+        toast.info('Strategy restored');
       } else {
         await patternService.archive(id);
         setPatterns((prev) => prev.map((p) => (p.id === id ? { ...p, isArchived: true } : p)));
+        toast.info('Strategy archived');
       }
     } catch (err) {
       console.error('[Pattern] Archive toggle failed:', err);
-      setActionError(`Failed to update pattern: ${err.message}`);
+      toast.error(`Failed to update pattern: ${err.message}`);
     }
   };
 
   // Handlers for Trade CRUD with error handling
   const handleSaveTrade = async (newTrd) => {
     try {
-      setActionError(null);
       const saved = await tradeService.create(newTrd);
       setTrades((prev) => [saved, ...prev]);
+      toast.success('Trade logged');
     } catch (err) {
       console.error('[Trade] Save failed:', err);
-      setActionError(`Failed to log trade: ${err.message}`);
+      toast.error(`Failed to log trade: ${err.message}`);
     }
   };
 
@@ -497,42 +507,6 @@ function MainAppLayout() {
           </div>
         )}
 
-        {actionError && (
-          <div role="alert" className="rounded-lg bg-loss-surface border border-loss/20 px-4 py-2.5 flex items-center justify-between text-xs text-on-loss-surface animate-fade-in">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-              <span className="font-medium">{actionError}</span>
-            </div>
-            <button type="button" onClick={() => setActionError(null)} className="hover:underline cursor-pointer font-semibold">
-              Dismiss
-            </button>
-          </div>
-        )}
-
-        {driveSuccessToast && (
-          <div role="status" className="rounded-lg bg-profit-surface border border-profit/20 px-4 py-2.5 flex items-center justify-between text-xs text-on-profit-surface animate-fade-in">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
-              <span className="font-medium">{driveSuccessToast}</span>
-            </div>
-            <button type="button" onClick={() => setDriveSuccessToast(null)} className="hover:underline cursor-pointer font-semibold">
-              Dismiss
-            </button>
-          </div>
-        )}
-
-        {autoSyncToast && (
-          <div role="status" className="rounded-lg bg-profit-surface border border-profit/20 px-4 py-2.5 flex items-center justify-between text-xs text-on-profit-surface animate-fade-in">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
-              <span className="font-medium">{autoSyncToast}</span>
-            </div>
-            <button type="button" onClick={() => setAutoSyncToast(null)} className="hover:underline cursor-pointer font-semibold">
-              Dismiss
-            </button>
-          </div>
-        )}
-
         <main id="main-content" className="flex flex-col gap-6 focus:outline-none focus-visible:outline-none">
           {/* 1. DASHBOARD TAB */}
           {activeTab === 'dashboard' && (
@@ -579,6 +553,7 @@ function MainAppLayout() {
                     metrics={metrics}
                     trades={filteredTrades}
                     strategyName={activeStrategyName}
+                    isLoading={isLoading}
                   />
                 </div>
 
@@ -586,6 +561,7 @@ function MainAppLayout() {
                   <CalendarView
                     trades={filteredTrades}
                     onSelectDate={handleOpenDayDetail}
+                    isLoading={isLoading}
                   />
                 </div>
               </div>
@@ -617,6 +593,7 @@ function MainAppLayout() {
                 trades={filteredTrades}
                 onSelectDate={handleOpenDayDetail}
                 variant="full"
+                isLoading={isLoading}
                 headerExtra={
                   <>
                     <Dropdown
@@ -667,6 +644,7 @@ function MainAppLayout() {
               <AnalyticsView
                 trades={filteredTrades}
                 patterns={patterns}
+                isLoading={isLoading}
                 onArchiveUpdated={loadData}
               />
             </div>
@@ -692,6 +670,7 @@ function MainAppLayout() {
               onDriveStatusChange={setDriveStatus}
               tradesCount={trades.length}
               patternsCount={patterns.length}
+              onArchiveUpdated={loadData}
             />
           )}
         </main>
@@ -717,9 +696,11 @@ export default function App() {
     <GlobalErrorBoundary>
       <GlobalDataProvider>
         <ThemeProvider>
-          <FilterProvider>
-            <MainAppLayout />
-          </FilterProvider>
+          <ToastProvider>
+            <FilterProvider>
+              <MainAppLayout />
+            </FilterProvider>
+          </ToastProvider>
         </ThemeProvider>
       </GlobalDataProvider>
     </GlobalErrorBoundary>

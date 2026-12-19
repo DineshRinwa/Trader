@@ -1,29 +1,32 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { HardDrive, Link2, Unlink, RefreshCw, ShieldCheck, Activity } from 'lucide-react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { HardDrive, Link2, Unlink, RefreshCw, ShieldCheck, Activity, CloudUpload, FileSpreadsheet } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { AlertBanner } from '@/components/feedback/AlertBanner';
+import { CardGridSkeleton } from '@/components/ui/Skeleton';
 import { driveService } from '@/services/driveService';
 import { bybitService } from '@/services/bybitService';
 import { formatCurrency } from '@/utils/formatters';
+import { useToast } from '@/context/ToastContext';
 
 export function ProfileView({
   driveStatus: initialDriveStatus,
   onDriveStatusChange,
   tradesCount = 0,
   patternsCount = 0,
+  onArchiveUpdated,
 }) {
+  const toast = useToast();
   const [drive, setDrive] = useState(
     initialDriveStatus || { connected: false, checking: true, folderId: null }
   );
   const [bybit, setBybit] = useState({ connected: false, checking: true, environment: 'live', balance: null });
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [backingUp, setBackingUp] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const fileInputRef = useRef(null);
 
   const refreshStatus = useCallback(async () => {
-    setError('');
     try {
       const [driveRes, bybitRes] = await Promise.all([
         driveService.getStatus(),
@@ -43,11 +46,11 @@ export function ProfileView({
         balance: bybitRes?.balance || null,
       });
     } catch (err) {
-      setError(err.message || 'Failed to load integration status.');
+      toast.error(err.message || 'Failed to load integration status.');
       setDrive((prev) => ({ ...prev, checking: false }));
       setBybit((prev) => ({ ...prev, checking: false }));
     }
-  }, [onDriveStatusChange]);
+  }, [onDriveStatusChange, toast]);
 
   useEffect(() => {
     refreshStatus();
@@ -55,33 +58,62 @@ export function ProfileView({
 
   const handleConnectDrive = async () => {
     setBusy(true);
-    setError('');
-    setNotice('');
     try {
       const authUrl = await driveService.getAuthUrl();
       if (!authUrl) throw new Error('Unable to retrieve Google Drive authorization URL.');
       window.location.href = authUrl;
     } catch (err) {
-      setError(err.message || 'Failed to start Google Drive connection.');
+      toast.error(err.message || 'Failed to start Google Drive connection.');
       setBusy(false);
     }
   };
 
   const handleDisconnectDrive = async () => {
     setBusy(true);
-    setError('');
-    setNotice('');
     try {
       const ok = await driveService.disconnect();
       if (!ok) throw new Error('Failed to disconnect Google Drive.');
       const nextDrive = { connected: false, checking: false, folderId: drive.folderId };
       setDrive(nextDrive);
       onDriveStatusChange?.(nextDrive);
-      setNotice('Google Drive disconnected.');
+      toast.info('Google Drive disconnected.');
     } catch (err) {
-      setError(err.message || 'Failed to disconnect Google Drive.');
+      toast.error(err.message || 'Failed to disconnect Google Drive.');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleDriveBackup = async () => {
+    setBackingUp(true);
+    try {
+      const res = await bybitService.backupToGoogleDrive();
+      toast.success(
+        `Backup uploaded: ${res.data?.fileName || 'Trading_Journal_Backup.csv'} (${res.data?.totalTradesArchived || 0} trades).`
+      );
+    } catch (err) {
+      toast.error(err.message || 'Failed to backup archive to Google Drive.');
+    } finally {
+      setBackingUp(false);
+    }
+  };
+
+  const handleImportCsv = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImporting(true);
+    try {
+      const text = await file.text();
+      const res = await bybitService.importCsv(text);
+      toast.success(
+        `Imported ${res.data.importedCount} trades (${res.data.duplicatesSkipped} duplicates skipped).`
+      );
+      onArchiveUpdated?.();
+    } catch (err) {
+      toast.error(err.message || 'Failed to import Bybit CSV.');
+    } finally {
+      setImporting(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
 
@@ -107,13 +139,9 @@ export function ProfileView({
         </Button>
       </section>
 
-      {error && (
-        <AlertBanner type="error" message={error} onDismiss={() => setError('')} />
-      )}
-      {notice && (
-        <AlertBanner type="success" message={notice} onDismiss={() => setNotice('')} />
-      )}
-
+      {drive.checking && bybit.checking ? (
+        <CardGridSkeleton cols={2} count={2} cardHeight="h-52" />
+      ) : (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Google Drive Connection Card */}
         <Card className="p-6 space-y-5">
@@ -156,6 +184,15 @@ export function ProfileView({
           <div className="flex flex-wrap items-center gap-2.5 pt-1">
             {drive.connected ? (
               <>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={CloudUpload}
+                  onClick={handleDriveBackup}
+                  isLoading={backingUp}
+                >
+                  {backingUp ? 'Uploading...' : 'Backup to Google Drive'}
+                </Button>
                 <Button
                   variant="outline"
                   size="sm"
@@ -231,12 +268,32 @@ export function ProfileView({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <Activity className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>OAuth tokens are stored locally on your backend server.</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <Activity className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>OAuth tokens are stored securely on your backend.</span>
+            </div>
+            <input
+              type="file"
+              ref={fileInputRef}
+              onChange={handleImportCsv}
+              accept=".csv,text/csv"
+              className="hidden"
+            />
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={FileSpreadsheet}
+              onClick={() => fileInputRef.current?.click()}
+              isLoading={importing}
+              title="Import official Bybit trade history CSV to backfill trades older than 180 days"
+            >
+              {importing ? 'Importing...' : 'Import Bybit CSV (>6 Mo)'}
+            </Button>
           </div>
         </Card>
       </div>
+      )}
     </div>
   );
 }

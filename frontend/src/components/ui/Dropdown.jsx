@@ -4,6 +4,7 @@ import { cn } from '@/utils/cn';
 
 export function Dropdown({
   label,
+  fieldLabel,
   value,
   onChange,
   options = [],
@@ -12,6 +13,7 @@ export function Dropdown({
   className,
   menuClassName,
   align = 'left',
+  error,
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef(null);
@@ -36,29 +38,43 @@ export function Dropdown({
 
   const selectedOption = options.find((opt) => opt.value === value);
 
+  const isField = Boolean(fieldLabel);
+
   return (
-    <div className={cn('relative inline-block text-left font-sans', className)} ref={dropdownRef}>
+    <div className={cn(isField ? 'w-full space-y-1.5 font-sans' : 'relative inline-block text-left font-sans', !isField && className)} ref={dropdownRef}>
+      {fieldLabel && (
+        <label className="block px-0.5 text-[12px] leading-[16px] font-medium text-foreground">
+          {fieldLabel}
+        </label>
+      )}
+      <div className="relative">
       <button
         type="button"
         aria-expanded={isOpen}
         aria-haspopup="listbox"
         onClick={() => setIsOpen((prev) => !prev)}
         className={cn(
-          'inline-flex h-10 items-center gap-2 px-4 py-2 rounded-full border border-border bg-card text-xs sm:text-sm font-medium text-foreground transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring select-none cursor-pointer',
+          isField
+            ? 'flex h-[42px] w-full items-center justify-between gap-2 rounded-md border border-border bg-surface-low dark:bg-muted px-3.5 py-2 text-[13px] leading-[19px] text-foreground transition-colors hover:border-ring/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring select-none cursor-pointer'
+            : 'inline-flex h-10 items-center gap-2 px-4 py-2 rounded-full border border-border bg-card text-xs sm:text-sm font-medium text-foreground transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring select-none cursor-pointer',
           isOpen && 'ring-2 ring-ring/25',
-          className
+          error && 'border-loss',
+          isField && className,
+          !isField && className
         )}
       >
-        {Icon && <Icon className="w-4 h-4 text-muted-foreground shrink-0" aria-hidden="true" />}
+        <span className="flex items-center gap-2 min-w-0">
+          {Icon && <Icon className="w-4 h-4 text-muted-foreground shrink-0" aria-hidden="true" />}
 
-        {label && (
-          <span className="text-muted-foreground font-medium">
-            {label}:
+          {label && (
+            <span className="text-muted-foreground font-medium">
+              {label}:
+            </span>
+          )}
+
+          <span className={cn('truncate text-foreground', !selectedOption && isField && 'text-muted-foreground', !isField && 'max-w-[160px]')}>
+            {selectedOption ? selectedOption.label : placeholder}
           </span>
-        )}
-
-        <span className="truncate max-w-[160px] text-foreground">
-          {selectedOption ? selectedOption.label : placeholder}
         </span>
 
         <ChevronDown className={cn('w-4 h-4 text-muted-foreground shrink-0 transition-transform duration-150', isOpen && 'rotate-180')} aria-hidden="true" />
@@ -68,7 +84,8 @@ export function Dropdown({
         <div
           role="listbox"
           className={cn(
-            'absolute top-full mt-2 z-50 min-w-[13rem] w-max max-w-[20rem] rounded-lg border border-border bg-popover text-popover-foreground shadow-popover p-1.5 animate-scale-in outline-none',
+            'absolute top-full mt-1.5 z-50 rounded-lg border border-border bg-popover text-popover-foreground shadow-popover p-1.5 animate-scale-in outline-none',
+            isField ? 'w-full min-w-[12rem]' : 'min-w-[13rem] w-max max-w-[20rem]',
             align === 'right' ? 'right-0' : 'left-0',
             menuClassName
           )}
@@ -123,6 +140,12 @@ export function Dropdown({
             })}
           </div>
         </div>
+      )}
+      </div>
+      {error && (
+        <p role="alert" className="text-xs text-loss-text font-medium">
+          {error}
+        </p>
       )}
     </div>
   );

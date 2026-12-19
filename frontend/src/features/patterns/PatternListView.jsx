@@ -3,6 +3,7 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
+import { CardGridSkeleton } from '@/components/ui/Skeleton';
 import { calculateStrategyEdge } from '@/utils/calculations';
 import { formatCurrency } from '@/utils/formatters';
 import {
@@ -21,6 +22,7 @@ import {
 export function PatternListView({
   patterns = [],
   trades = [],
+  isLoading = false,
   onAddPattern,
   onEditPattern,
   onDeletePattern,
@@ -68,7 +70,9 @@ export function PatternListView({
       </div>
 
       {/* Empty State */}
-      {patterns.length === 0 ? (
+      {isLoading ? (
+        <CardGridSkeleton cols={2} count={2} cardHeight="h-56" />
+      ) : patterns.length === 0 ? (
         <div className="rounded-xl p-12 text-center flex flex-col items-center justify-center space-y-4 bg-card border border-border shadow-card">
           <div className="w-12 h-12 rounded-full bg-muted border border-border flex items-center justify-center text-foreground">
             <Layers className="w-5 h-5 text-foreground" />

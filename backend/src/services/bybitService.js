@@ -979,19 +979,43 @@ export const bybitService = {
    * Also checks /v5/account/info marginMode because UTA accounts return tradeMode=0 even in Isolated mode.
    */
   async getLivePositions({ category = 'linear', settleCoin = 'USDT' } = {}) {
-    const [result, accountInfo] = await Promise.all([
-      this.request({
-        endpoint: '/v5/position/list',
-        params: { category, settleCoin, limit: 50 },
-      }),
+    const settleCoins =
+      category === 'linear' && (!settleCoin || settleCoin === 'ALL')
+        ? ['USDT', 'USDC']
+        : [settleCoin || 'USDT'];
+
+    const fetchPositionsForCoin = async (coin) => {
+      const items = [];
+      let cursor = '';
+      for (let page = 0; page < 5; page++) {
+        const params = { category, settleCoin: coin, limit: 100 };
+        if (cursor) params.cursor = cursor;
+        const res = await this.request({ endpoint: '/v5/position/list', params });
+        items.push(...(res?.list || []));
+        cursor = res?.nextPageCursor || '';
+        if (!cursor) break;
+      }
+      return items;
+    };
+
+    const [coinResults, accountInfo] = await Promise.all([
+      Promise.all(
+        settleCoins.map((coin) =>
+          fetchPositionsForCoin(coin).catch((err) => {
+            if (coin === settleCoins[0]) throw err;
+            return [];
+          })
+        )
+      ),
       this.request({
         endpoint: '/v5/account/info',
         params: {},
       }).catch(() => null),
     ]);
 
+    const rawList = coinResults.flat();
     const accountMarginMode = String(accountInfo?.marginMode || '').toUpperCase();
-    const activeRawPositions = (result?.list || []).filter((p) => parseFloat(p.size || '0') > 0);
+    const activeRawPositions = rawList.filter((p) => parseFloat(p.size || '0') > 0);
 
     // Fetch recent executions per active symbol to get the true opening fill time
     // (Bybit /v5/position/list createdTime reflects when the symbol slot was first ever created, not the current trade)
@@ -1001,9 +1025,10 @@ export const bybitService = {
         try {
           const execRes = await this.request({
             endpoint: '/v5/execution/list',
-            params: { category, symbol: p.symbol, limit: 50 },
+            params: { category, symbol: p.symbol, limit: 100 },
           });
           const fills = (execRes?.list || [])
+            .filter((e) => !e.execType || e.execType === 'Trade')
             .map((e) => ({
               side: e.side,
               closedSize: parseFloat(e.closedSize || '0'),
@@ -1027,7 +1052,7 @@ export const bybitService = {
             openTimeByPosition.set(`${p.symbol}_${p.positionIdx || 0}`, currentOpenTime);
           }
         } catch {
-          // Non-fatal fallback to position updatedTime/createdTime
+          // Non-fatal fallback to position createdTime/updatedTime
         }
       })
     );
@@ -1066,7 +1091,7 @@ export const bybitService = {
         liqPrice: parseFloat(p.liqPrice || '0') || null,
         createdTime:
           openTimeByPosition.get(posKey) ||
-          parseInt(p.updatedTime || p.createdTime || Date.now(), 10),
+          parseInt(p.createdTime || p.updatedTime || Date.now(), 10),
         updatedTime: parseInt(p.updatedTime || Date.now(), 10),
       };
     });
@@ -1076,29 +1101,58 @@ export const bybitService = {
    * Retrieves active / open limit & conditional orders from Bybit (/v5/order/realtime)
    */
   async getOpenOrders({ category = 'linear', settleCoin = 'USDT' } = {}) {
-    const result = await this.request({
-      endpoint: '/v5/order/realtime',
-      params: { category, settleCoin, openOnly: 0, limit: 50 },
-    });
+    const settleCoins =
+      category === 'linear' && (!settleCoin || settleCoin === 'ALL')
+        ? ['USDT', 'USDC']
+        : [settleCoin || 'USDT'];
 
-    const list = result?.list || [];
-    return list.map((o) => ({
-      orderId: o.orderId,
-      symbol: o.symbol,
-      side: o.side?.toLowerCase() === 'buy' ? 'LONG' : 'SHORT',
-      orderType: o.orderType || 'Limit',
-      price: parseFloat(o.price || '0'),
-      qty: parseFloat(o.qty || '0'),
-      leavesQty: parseFloat(o.leavesQty || o.qty || '0'),
-      triggerPrice: parseFloat(o.triggerPrice || '0') || null,
-      takeProfit: parseFloat(o.takeProfit || '0') || null,
-      stopLoss: parseFloat(o.stopLoss || '0') || null,
-      orderStatus: o.orderStatus || 'New',
-      reduceOnly: Boolean(o.reduceOnly),
-      closeOnTrigger: Boolean(o.closeOnTrigger),
-      stopOrderType: o.stopOrderType || '',
-      createdTime: parseInt(o.createdTime || Date.now(), 10),
-    }));
+    const fetchOrdersForCoin = async (coin) => {
+      const items = [];
+      let cursor = '';
+      for (let page = 0; page < 5; page++) {
+        const params = { category, settleCoin: coin, openOnly: 0, limit: 50 };
+        if (cursor) params.cursor = cursor;
+        const res = await this.request({ endpoint: '/v5/order/realtime', params });
+        items.push(...(res?.list || []));
+        cursor = res?.nextPageCursor || '';
+        if (!cursor) break;
+      }
+      return items;
+    };
+
+    const coinResults = await Promise.all(
+      settleCoins.map((coin) =>
+        fetchOrdersForCoin(coin).catch((err) => {
+          if (coin === settleCoins[0]) throw err;
+          return [];
+        })
+      )
+    );
+
+    const list = coinResults.flat();
+    return list.map((o) => {
+      const isBuy = o.side?.toLowerCase() === 'buy';
+      const isReduceOnly = Boolean(o.reduceOnly);
+      return {
+        orderId: o.orderId,
+        symbol: o.symbol,
+        // Reduce-only Buy closes a Short; reduce-only Sell closes a Long
+        side: isReduceOnly ? (isBuy ? 'SHORT' : 'LONG') : isBuy ? 'LONG' : 'SHORT',
+        rawSide: o.side || '',
+        orderType: o.orderType || 'Limit',
+        price: parseFloat(o.price || '0'),
+        qty: parseFloat(o.qty || '0'),
+        leavesQty: parseFloat(o.leavesQty || o.qty || '0'),
+        triggerPrice: parseFloat(o.triggerPrice || '0') || null,
+        takeProfit: parseFloat(o.takeProfit || '0') || null,
+        stopLoss: parseFloat(o.stopLoss || '0') || null,
+        orderStatus: o.orderStatus || 'New',
+        reduceOnly: isReduceOnly,
+        closeOnTrigger: Boolean(o.closeOnTrigger),
+        stopOrderType: o.stopOrderType || '',
+        createdTime: parseInt(o.createdTime || Date.now(), 10),
+      };
+    });
   },
 
   /**

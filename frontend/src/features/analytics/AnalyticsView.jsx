@@ -21,8 +21,9 @@ import {
   Layers,
 } from 'lucide-react';
 import { PermanentArchiveCard } from './PermanentArchiveCard';
+import { ChartCardSkeleton } from '@/components/ui/Skeleton';
 
-export function AnalyticsView({ trades = [], patterns = [], onArchiveUpdated }) {
+export function AnalyticsView({ trades = [], patterns = [], isLoading = false }) {
   const [archivedFallbackTrades, setArchivedFallbackTrades] = useState([]);
 
   // Fetch permanent archived trades if incoming trades array is empty
@@ -99,22 +100,15 @@ export function AnalyticsView({ trades = [], patterns = [], onArchiveUpdated }) 
       }));
   }, [strategyLeaderboard]);
 
-  const handleArchiveRefresh = async () => {
-    try {
-      const res = await bybitService.getAllArchived();
-      if (res?.data && Array.isArray(res.data)) {
-        setArchivedFallbackTrades(res.data);
-      }
-    } catch {}
-    if (onArchiveUpdated) onArchiveUpdated();
-  };
-
   return (
     <div className="space-y-8 font-sans animate-fade-in">
-      {/* Permanent Archival & 6-Month Purge Protection */}
-      <PermanentArchiveCard onArchiveUpdated={handleArchiveRefresh} />
+      {/* Permanent Archival Header & 4-Column KPI Strip */}
+      <PermanentArchiveCard />
 
       {/* 1. Cumulative P&L Curve & Trade Outcomes */}
+      {isLoading ? (
+        <ChartCardSkeleton />
+      ) : (
       <div className="rounded-xl p-6 space-y-5 bg-card border border-border shadow-card">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-border">
           <div className="flex items-center gap-3">
@@ -211,6 +205,7 @@ export function AnalyticsView({ trades = [], patterns = [], onArchiveUpdated }) 
           )}
         </div>
       </div>
+      )}
 
       {/* 2. Strategy Net P&L Contribution Bar Chart */}
       {strategyChartData.length > 0 && (

@@ -8,9 +8,11 @@ import { JournalReportView } from '@/features/journal/JournalReportView';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { Select } from '@/components/ui/Select';
-import { AlertBanner } from '@/components/feedback/AlertBanner';
+import { Input, Textarea } from '@/components/ui/Input';
+import { Dropdown } from '@/components/ui/Dropdown';
+import { DatePicker } from '@/components/ui/DatePicker';
+import { TableRowsSkeleton } from '@/components/ui/Skeleton';
+import { useToast } from '@/context/ToastContext';
 import {
   Activity,
   Archive,
@@ -24,6 +26,32 @@ import {
   Target,
   X,
 } from 'lucide-react';
+
+const DATE_PRESETS = [
+  { id: 'ALL', label: 'All' },
+  { id: '1D', label: '1D', days: 1 },
+  { id: '1W', label: '1W', days: 7 },
+  { id: '1M', label: '1M', days: 30 },
+  { id: '1Q', label: '1Q', days: 90 },
+  { id: '1Y', label: '1Y', days: 365 },
+];
+
+function getQueueTimestamp(item) {
+  const raw = item?.raw || {};
+  const candidates = [raw.closedTime, raw.updatedAt, raw.createdAt, raw.openTime];
+  for (const val of candidates) {
+    if (val === null || val === undefined || val === '') continue;
+    const num = Number(val);
+    if (Number.isFinite(num) && num > 0) return num;
+    const parsed = Date.parse(val);
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+  if (raw.dateClosed) {
+    const parsed = Date.parse(`${raw.dateClosed}T23:59:59`);
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+  return 0;
+}
 
 const LIVE_STATUS_OPTIONS = [
   { value: 'PRE_TRADE', label: 'Stage 1 · Pre-Trade' },
@@ -80,9 +108,6 @@ const EMPTY_FORM = {
   slImages: [],
   tpImages: [],
 };
-
-const TEXTAREA_CLASS =
-  'w-full px-3.5 py-2.5 text-[13px] leading-[19px] rounded-md transition-colors hover:border-ring/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring font-sans bg-surface-low dark:bg-muted text-foreground placeholder:text-muted-foreground border border-border resize-y';
 
 function formatDuration(openMs, closedMs) {
   if (!openMs || !closedMs || closedMs <= openMs) return '—';
@@ -224,6 +249,7 @@ export function TradeJournalView({
   initialOrder = null,
   initialTradeTarget = null,
 }) {
+  const toast = useToast();
   const [subPage, setSubPage] = useState('LIVE'); // 'LIVE' | 'COMPLETED' | 'FILLED'
   const [liveItems, setLiveItems] = useState([]);
   const [savedJournals, setSavedJournals] = useState([]);
@@ -234,11 +260,14 @@ export function TradeJournalView({
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [feedback, setFeedback] = useState(null);
+  const [datePreset, setDatePreset] = useState('ALL');
+  const [customStartDate, setCustomStartDate] = useState('');
+  const [customEndDate, setCustomEndDate] = useState('');
   const liveInFlightRef = useRef(false);
   const lastLiveSnapshotRef = useRef('');
   const handledInitialOrderRef = useRef(null);
   const handledInitialTradeRef = useRef(null);
+  const savedBaselineRef = useRef(null);
 
   const loadAll = useCallback(async () => {
     setIsLoading(true);
@@ -380,6 +409,7 @@ export function TradeJournalView({
           takeProfit: String(t.target ?? t.takeProfit ?? ''),
           openTime: t.openTime || null,
           closedTime: t.closedTime || null,
+          dateClosed: t.dateClosed || null,
         },
       };
     });
@@ -442,14 +472,33 @@ export function TradeJournalView({
 
   const displayedQueue = useMemo(() => {
     if (subPage === 'LIVE') return activeQueue;
+
     const q = searchQuery.trim().toUpperCase();
-    if (!q) return activeQueue;
-    return activeQueue.filter((item) => String(item.symbol || '').toUpperCase().includes(q));
-  }, [activeQueue, subPage, searchQuery]);
+    const presetObj = DATE_PRESETS.find((p) => p.id === datePreset);
+    const minPresetTs = presetObj?.days ? Date.now() - presetObj.days * 86400000 : null;
+    const minCustomTs =
+      datePreset === 'CUSTOM' && customStartDate
+        ? new Date(`${customStartDate}T00:00:00`).getTime()
+        : null;
+    const maxCustomTs =
+      datePreset === 'CUSTOM' && customEndDate
+        ? new Date(`${customEndDate}T23:59:59.999`).getTime()
+        : null;
+
+    return activeQueue
+      .filter((item) => {
+        if (q && !String(item.symbol || '').toUpperCase().includes(q)) return false;
+        const ts = getQueueTimestamp(item);
+        if (minPresetTs !== null && ts < minPresetTs) return false;
+        if (minCustomTs !== null && ts < minCustomTs) return false;
+        if (maxCustomTs !== null && ts > maxCustomTs) return false;
+        return true;
+      })
+      .sort((a, b) => getQueueTimestamp(b) - getQueueTimestamp(a));
+  }, [activeQueue, subPage, searchQuery, datePreset, customStartDate, customEndDate]);
 
   const selectByKey = useCallback(
     (key, fallbackItem = null, targetSubPage = subPage) => {
-      setFeedback(null);
       const existing = findMatchingJournal(key, fallbackItem, savedJournals);
       const resolvedKey = existing?.orderKey || key;
       setActiveKey(resolvedKey);
@@ -470,7 +519,7 @@ export function TradeJournalView({
       );
 
       if (existing) {
-        setFormData({
+        const nextForm = {
           ...EMPTY_FORM,
           ...existing,
           orderType: fallbackItem?.orderType || existing.orderType,
@@ -484,9 +533,13 @@ export function TradeJournalView({
           preImages: Array.isArray(existing.preImages) ? existing.preImages : [],
           slImages: Array.isArray(existing.slImages) ? existing.slImages : [],
           tpImages: Array.isArray(existing.tpImages) ? existing.tpImages : [],
-        });
+        };
+        savedBaselineRef.current = JSON.stringify(nextForm);
+        setFormData(nextForm);
         return;
       }
+
+      savedBaselineRef.current = null;
 
       if (fallbackItem) {
         const defaultStatus =
@@ -601,7 +654,7 @@ export function TradeJournalView({
   const handleSave = async (e) => {
     e.preventDefault();
     if (!activeKey || !formData.symbol.trim()) {
-      setFeedback({ type: 'error', text: 'Select an order or trade first.' });
+      toast.error('Select an order or trade first.');
       return;
     }
 
@@ -640,16 +693,21 @@ export function TradeJournalView({
       .map(([, label]) => label);
 
     if (missingLabels.length > 0) {
-      setFeedback({
-        type: 'error',
-        text: `All fields are required. Missing: ${missingLabels.join(', ')}.`,
+      toast.warning({
+        title: 'Missing required fields',
+        message: missingLabels.join(', '),
       });
-      window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
 
+    const currentSnapshot = JSON.stringify(formData);
+    if (savedBaselineRef.current && savedBaselineRef.current === currentSnapshot) {
+      toast.info('Already saved — no changes made.');
+      return;
+    }
+
+    const wasAlreadySaved = Boolean(savedBaselineRef.current);
     setIsSaving(true);
-    setFeedback(null);
     try {
       const saved = await tradeJournalService.upsertByOrderKey(activeKey, {
         ...formData,
@@ -663,10 +721,12 @@ export function TradeJournalView({
           : [saved, ...prev];
       });
       setActiveKey(saved.orderKey);
-      setFormData((prev) => ({ ...prev, ...saved }));
-      setFeedback({ type: 'success', text: 'Trade journal saved to database.' });
+      const nextForm = { ...formData, ...saved };
+      savedBaselineRef.current = JSON.stringify(nextForm);
+      setFormData(nextForm);
+      toast.success(wasAlreadySaved ? 'Trade journal updated.' : 'Trade journal saved to database.');
     } catch (err) {
-      setFeedback({ type: 'error', text: err.message || 'Failed to save trade journal.' });
+      toast.error(err.message || 'Failed to save trade journal.');
     } finally {
       setIsSaving(false);
     }
@@ -813,14 +873,6 @@ export function TradeJournalView({
         </div>
       </div>
 
-      {feedback && (
-        <AlertBanner
-          type={feedback.type}
-          message={feedback.text}
-          onDismiss={() => setFeedback(null)}
-        />
-      )}
-
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Queue */}
         <Card className="lg:col-span-4 p-5 space-y-4 shadow-card">
@@ -838,37 +890,93 @@ export function TradeJournalView({
           </div>
 
           {subPage !== 'LIVE' && (
-            <div className="relative">
-              <Search
-                className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                aria-hidden="true"
-              />
-              <Input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search coin (e.g. BTC, ETH, SOL)..."
-                aria-label="Search by coin symbol"
-                className="h-9 pl-9 pr-8 rounded-full text-xs"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  aria-label="Clear search"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
+            <div className="space-y-2.5">
+              <div className="relative">
+                <Search
+                  className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <Input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search coin (e.g. BTC, ETH, SOL)..."
+                  aria-label="Search by coin symbol"
+                  className="h-9 pl-9 pr-8 rounded-full text-xs"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Clear search"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {/* Timeframe Pills (1D, 1W, 1M, 1Q, 1Y) + Custom Date Range Picker */}
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <div className="flex flex-wrap items-center gap-1">
+                  {DATE_PRESETS.map((p) => {
+                    const active = datePreset === p.id;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => {
+                          setDatePreset(p.id);
+                          setCustomStartDate('');
+                          setCustomEndDate('');
+                        }}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-primary text-primary-foreground border-primary'
+                            : 'bg-surface-low dark:bg-muted border-border text-muted-foreground hover:text-foreground'
+                        }`}
+                      >
+                        {p.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <DatePicker
+                  mode="range"
+                  compact
+                  align="right"
+                  startDate={customStartDate}
+                  endDate={customEndDate}
+                  placeholder="Dates"
+                  onRangeChange={({ startDate, endDate }) => {
+                    setCustomStartDate(startDate);
+                    setCustomEndDate(endDate);
+                    if (startDate || endDate) {
+                      setDatePreset('CUSTOM');
+                    } else {
+                      setDatePreset('ALL');
+                    }
+                  }}
+                  onClear={() => {
+                    setCustomStartDate('');
+                    setCustomEndDate('');
+                    setDatePreset('ALL');
+                  }}
+                />
+              </div>
             </div>
           )}
 
-          <div className="space-y-2 max-h-[68vh] overflow-y-auto no-scrollbar">
-            {displayedQueue.length === 0 ? (
+          <div className="space-y-2 max-h-[304px] overflow-y-auto pr-1.5">
+            {isLoading ? (
+              <TableRowsSkeleton rows={4} rowHeight="h-[68px]" />
+            ) : displayedQueue.length === 0 ? (
               <p className="text-xs text-muted-foreground py-6 text-center">
-                {searchQuery.trim() && subPage !== 'LIVE'
-                  ? `No trades found matching "${searchQuery.trim()}".`
+                {subPage !== 'LIVE' && searchQuery.trim()
+                  ? `No trades found matching "${searchQuery.trim()}"${datePreset !== 'ALL' ? ' for the selected date range' : ''}.`
+                  : subPage !== 'LIVE' && datePreset !== 'ALL'
+                  ? 'No trades found for the selected date range.'
                   : subPage === 'LIVE'
                   ? 'No active Bybit live positions or limit orders right now.'
                   : subPage === 'COMPLETED'
@@ -895,17 +1003,17 @@ export function TradeJournalView({
                       <span className="font-semibold text-sm">{item.symbol}</span>
                       <div className="flex items-center gap-1.5">
                         {item.isLiquidated && (
-                          <span className="text-[10px] font-mono font-semibold uppercase px-2 py-0.5 rounded-full bg-loss-surface text-on-loss-surface">
+                          <span className="inline-flex items-center justify-center h-5 px-2 pt-[1px] rounded-full text-[10px] font-mono font-semibold uppercase leading-none bg-loss-surface text-on-loss-surface">
                             LIQ
                           </span>
                         )}
                         {item.isLive && (
-                          <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-profit-surface text-on-profit-surface">
+                          <span className="inline-flex items-center justify-center h-5 px-2 pt-[1px] rounded-full text-[10px] font-mono font-semibold uppercase leading-none bg-profit-surface text-on-profit-surface">
                             LIVE
                           </span>
                         )}
                         <span
-                          className={`text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full ${
+                          className={`inline-flex items-center justify-center h-5 px-2 pt-[1px] rounded-full text-[10px] font-mono font-semibold uppercase leading-none ${
                             item.side === 'LONG'
                               ? 'bg-profit-surface text-on-profit-surface'
                               : 'bg-loss-surface text-on-loss-surface'
@@ -916,12 +1024,18 @@ export function TradeJournalView({
                       </div>
                     </div>
                     <div
-                      className={`mt-1.5 flex items-center justify-between text-[11px] font-mono ${
+                      className={`mt-1.5 flex items-center justify-between gap-2 text-[11px] font-mono ${
                         isSelected ? 'text-primary-foreground/80' : 'text-muted-foreground'
                       }`}
                     >
-                      <span>{item.orderType}</span>
-                      <span>{item.badgeText}</span>
+                      <span className="shrink-0 whitespace-nowrap">
+                        {item.isLive
+                          ? item.orderType
+                          : formatDateTime(getQueueTimestamp(item), item.raw?.dateClosed)}
+                      </span>
+                      <span className="min-w-0 truncate text-right" title={item.badgeText}>
+                        {item.badgeText}
+                      </span>
                     </div>
                   </button>
                 );
@@ -1242,17 +1356,17 @@ export function TradeJournalView({
             )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Select
-                label="Strategy / Setup *"
+              <Dropdown
+                fieldLabel="Strategy / Setup *"
                 options={patternOptions}
                 value={formData.patternId}
-                onChange={(e) => setField('patternId', e.target.value)}
+                onChange={(val) => setField('patternId', val)}
               />
-              <Select
-                label="Journal Stage Status *"
+              <Dropdown
+                fieldLabel="Journal Stage Status *"
                 options={subPage === 'LIVE' ? LIVE_STATUS_OPTIONS : STATUS_OPTIONS}
                 value={formData.status}
-                onChange={(e) => setField('status', e.target.value)}
+                onChange={(val) => setField('status', val)}
               />
             </div>
           </Card>
@@ -1311,18 +1425,13 @@ export function TradeJournalView({
           {/* Stage 1 Form (Sub-Page A Live & Limit only) */}
           {subPage === 'LIVE' && (
             <Card className="p-6 space-y-4 shadow-card">
-              <div className="space-y-1.5">
-                <label className="block px-0.5 text-[12px] leading-[16px] font-medium text-foreground">
-                  Why Take This Trade &amp; Reason Behind Setup *
-                </label>
-                <textarea
-                  rows={3}
-                  className={TEXTAREA_CLASS}
-                  placeholder="Confluence, structure, trigger, and thesis for entering..."
-                  value={formData.entryReason}
-                  onChange={(e) => setField('entryReason', e.target.value)}
-                />
-              </div>
+              <Textarea
+                label="Why Take This Trade & Reason Behind Setup *"
+                rows={2}
+                placeholder="Confluence, structure, trigger, and thesis for entering..."
+                value={formData.entryReason}
+                onChange={(e) => setField('entryReason', e.target.value)}
+              />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Input
@@ -1352,39 +1461,29 @@ export function TradeJournalView({
                   value={formData.liq30d}
                   onChange={(e) => setField('liq30d', e.target.value)}
                 />
-                <Select
-                  label="Current Session & Timing *"
+                <Dropdown
+                  fieldLabel="Current Session & Timing *"
                   options={SESSION_OPTIONS}
                   value={formData.session}
-                  onChange={(e) => setField('session', e.target.value)}
+                  onChange={(val) => setField('session', val)}
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <label className="block px-0.5 text-[12px] leading-[16px] font-medium text-foreground">
-                    Planned Exit Criteria *
-                  </label>
-                  <textarea
-                    rows={2}
-                    className={TEXTAREA_CLASS}
-                    placeholder="Where and how you plan to scale out or exit..."
-                    value={formData.plannedExit}
-                    onChange={(e) => setField('plannedExit', e.target.value)}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="block px-0.5 text-[12px] leading-[16px] font-medium text-foreground">
-                    Pre-Trade Psychology *
-                  </label>
-                  <textarea
-                    rows={2}
-                    className={TEXTAREA_CLASS}
-                    placeholder="Calm, FOMO check, patience, risk acceptance..."
-                    value={formData.prePsychology}
-                    onChange={(e) => setField('prePsychology', e.target.value)}
-                  />
-                </div>
+                <Textarea
+                  label="Planned Exit Criteria *"
+                  rows={2}
+                  placeholder="Where and how you plan to scale out or exit..."
+                  value={formData.plannedExit}
+                  onChange={(e) => setField('plannedExit', e.target.value)}
+                />
+                <Textarea
+                  label="Pre-Trade Psychology *"
+                  rows={2}
+                  placeholder="Calm, FOMO check, patience, risk acceptance..."
+                  value={formData.prePsychology}
+                  onChange={(e) => setField('prePsychology', e.target.value)}
+                />
               </div>
 
               <StageImageUploader
@@ -1423,18 +1522,13 @@ export function TradeJournalView({
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="block px-0.5 text-[12px] leading-[16px] font-medium text-foreground">
-                  How Stop-Loss Was Hit &amp; Price Action Notes *
-                </label>
-                <textarea
-                  rows={4}
-                  className={TEXTAREA_CLASS}
-                  placeholder="Explain how SL got triggered (liquidity sweep, news spike, structural break, tight stop)..."
-                  value={formData.slReason}
-                  onChange={(e) => setField('slReason', e.target.value)}
-                />
-              </div>
+              <Textarea
+                label="How Stop-Loss Was Hit & Price Action Notes *"
+                rows={2}
+                placeholder="Explain how SL got triggered (liquidity sweep, news spike, structural break, tight stop)..."
+                value={formData.slReason}
+                onChange={(e) => setField('slReason', e.target.value)}
+              />
 
               <StageImageUploader
                 stageKey="SL"
@@ -1457,11 +1551,11 @@ export function TradeJournalView({
                   value={formData.exitMarketCondition}
                   onChange={(e) => setField('exitMarketCondition', e.target.value)}
                 />
-                <Select
-                  label="Session at Exit *"
+                <Dropdown
+                  fieldLabel="Session at Exit *"
                   options={SESSION_OPTIONS}
                   value={formData.exitSession}
-                  onChange={(e) => setField('exitSession', e.target.value)}
+                  onChange={(val) => setField('exitSession', val)}
                 />
                 <Input
                   label="How Much Liquidity (Liq) Hit *"
@@ -1472,57 +1566,37 @@ export function TradeJournalView({
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <label className="block px-0.5 text-[12px] leading-[16px] font-medium text-foreground">
-                    Post-Trade Psychology *
-                  </label>
-                  <textarea
-                    rows={2}
-                    className={TEXTAREA_CLASS}
-                    placeholder="How did you feel managing and exiting this trade?"
-                    value={formData.postPsychology}
-                    onChange={(e) => setField('postPsychology', e.target.value)}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="block px-0.5 text-[12px] leading-[16px] font-medium text-foreground">
-                    Mistakes Made *
-                  </label>
-                  <textarea
-                    rows={2}
-                    className={TEXTAREA_CLASS}
-                    placeholder="Any hesitation, early exit, over-sizing, or rule break?"
-                    value={formData.mistakes}
-                    onChange={(e) => setField('mistakes', e.target.value)}
-                  />
-                </div>
+                <Textarea
+                  label="Post-Trade Psychology *"
+                  rows={2}
+                  placeholder="How did you feel managing and exiting this trade?"
+                  value={formData.postPsychology}
+                  onChange={(e) => setField('postPsychology', e.target.value)}
+                />
+                <Textarea
+                  label="Mistakes Made *"
+                  rows={2}
+                  placeholder="Any hesitation, early exit, over-sizing, or rule break?"
+                  value={formData.mistakes}
+                  onChange={(e) => setField('mistakes', e.target.value)}
+                />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <label className="block px-0.5 text-[12px] leading-[16px] font-medium text-foreground">
-                    What Was Best Executed *
-                  </label>
-                  <textarea
-                    rows={2}
-                    className={TEXTAREA_CLASS}
-                    placeholder="What did you execute well in this trade?"
-                    value={formData.bestExecution}
-                    onChange={(e) => setField('bestExecution', e.target.value)}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="block px-0.5 text-[12px] leading-[16px] font-medium text-foreground">
-                    How to Make It Better Next Time *
-                  </label>
-                  <textarea
-                    rows={2}
-                    className={TEXTAREA_CLASS}
-                    placeholder="Concrete rule or improvement for the next setup..."
-                    value={formData.nextTimeImprovement}
-                    onChange={(e) => setField('nextTimeImprovement', e.target.value)}
-                  />
-                </div>
+                <Textarea
+                  label="What Was Best Executed *"
+                  rows={2}
+                  placeholder="What did you execute well in this trade?"
+                  value={formData.bestExecution}
+                  onChange={(e) => setField('bestExecution', e.target.value)}
+                />
+                <Textarea
+                  label="How to Make It Better Next Time *"
+                  rows={2}
+                  placeholder="Concrete rule or improvement for the next setup..."
+                  value={formData.nextTimeImprovement}
+                  onChange={(e) => setField('nextTimeImprovement', e.target.value)}
+                />
               </div>
 
               <StageImageUploader

@@ -11,8 +11,9 @@ import {
 } from 'recharts';
 import { formatCurrency, formatPercent, formatDate } from '@/utils/formatters';
 import { Activity } from 'lucide-react';
+import { ChartCardSkeleton } from '@/components/ui/Skeleton';
 
-export function WinRateCurveCard({ metrics, trades = [], strategyName = 'All Strategies' }) {
+export function WinRateCurveCard({ metrics, trades = [], strategyName = 'All Strategies', isLoading = false }) {
   const {
     winRate = 0,
     winningTrades = 0,
@@ -58,6 +59,10 @@ export function WinRateCurveCard({ metrics, trades = [], strategyName = 'All Str
   const prefersReducedMotion =
     typeof window !== 'undefined' &&
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+  if (isLoading) {
+    return <ChartCardSkeleton className="h-full" />;
+  }
 
   return (
     <article className="h-full rounded-xl bg-card border border-border p-6 flex flex-col justify-between gap-6 shadow-card font-sans">

@@ -3,8 +3,14 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    scrollbar-gutter: stable;
+  }
+
   :root {
     color-scheme: light;
+    --skeleton-base: var(--background);
+    --skeleton-shimmer: var(--surface-low);
 
     --color-profit: #10B981;
     --color-profit-deep: #047857;
@@ -57,6 +63,8 @@
   }
 
   .dark {
+    --skeleton-base: var(--muted);
+    --skeleton-shimmer: #34343B;
     color-scheme: dark;
 
     --background: #0E0E10;
@@ -124,6 +132,34 @@
   }
 
   /* Focus rings are handled explicitly per interactive control (Button, Input, Select, Dropdown, links) */
+
+  /* Global thin, theme-matched scrollbars across all pages and tables */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: var(--border);
+    border-radius: 9999px;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--muted-foreground);
+  }
+
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
 }
 
 main:focus,
@@ -156,7 +192,7 @@ main:focus-visible,
   position: relative;
   overflow: hidden;
   border-radius: 12px;
-  background: var(--muted);
+  background: var(--skeleton-base);
 }
 
 .skeleton::after {
@@ -166,11 +202,11 @@ main:focus-visible,
   transform: translateX(-100%);
   background: linear-gradient(
     90deg,
-    transparent,
-    rgb(255 255 255 / 12%),
-    transparent
+    transparent 0%,
+    var(--skeleton-shimmer) 50%,
+    transparent 100%
   );
-  animation: skeleton-shimmer 1.5s ease-in-out infinite;
+  animation: skeleton-shimmer 1.6s ease-in-out infinite;
 }
 
 @keyframes skeleton-shimmer {
@@ -189,6 +225,11 @@ main:focus-visible,
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
+@keyframes toast-shrink {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
 .animate-fade-in {
   animation: fade-in 180ms ease-out;
 }
@@ -198,13 +239,14 @@ main:focus-visible,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .skeleton::after {
-    animation: none;
-  }
   *, *::before, *::after {
     scroll-behavior: auto !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+  .skeleton::after {
+    animation-duration: 2.2s !important;
+    animation-iteration-count: infinite !important;
   }
 }

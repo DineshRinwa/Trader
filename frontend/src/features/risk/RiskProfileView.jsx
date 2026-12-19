@@ -4,12 +4,13 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Dropdown } from '@/components/ui/Dropdown';
 import { AlertBanner } from '@/components/feedback/AlertBanner';
+import { KpiStripSkeleton, ChartCardSkeleton } from '@/components/ui/Skeleton';
 import { PERIOD_FILTERS, PERIOD_LABELS } from '@/constants/timeframes';
 import { calculatePerformanceMetrics } from '@/utils/calculations';
 import { formatCurrency, formatPercent, formatNumber, formatRMultiple } from '@/utils/formatters';
 import { AlertTriangle, Clock, Layers, Shield } from 'lucide-react';
 
-export function RiskProfileView({ patterns = [], trades = [] }) {
+export function RiskProfileView({ patterns = [], trades = [], isLoading = false }) {
   const [selectedStrategyId, setSelectedStrategyId] = useState('ALL');
   const [selectedPeriod, setSelectedPeriod] = useState('ALL');
 
@@ -102,7 +103,12 @@ export function RiskProfileView({ patterns = [], trades = [] }) {
         </div>
       </div>
 
-      {patterns.length === 0 ? (
+      {isLoading ? (
+        <div className="space-y-6">
+          <KpiStripSkeleton count={4} />
+          <ChartCardSkeleton />
+        </div>
+      ) : patterns.length === 0 ? (
         <div className="rounded-xl p-12 text-center flex flex-col items-center justify-center space-y-3 bg-card border border-border shadow-card">
           <div className="w-12 h-12 rounded-full bg-muted border border-border flex items-center justify-center text-foreground">
             <Shield className="w-5 h-5 text-foreground" />

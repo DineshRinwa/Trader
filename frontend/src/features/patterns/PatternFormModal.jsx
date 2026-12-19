@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Modal } from '@/components/ui/Modal';
-import { Input } from '@/components/ui/Input';
-import { Select } from '@/components/ui/Select';
+import { Input, Textarea } from '@/components/ui/Input';
+import { Dropdown } from '@/components/ui/Dropdown';
 import { Button } from '@/components/ui/Button';
 import { PATTERN_CATEGORIES, DIRECTION_BIAS, TIMEFRAMES } from '@/constants/patterns';
 import { Save, Plus } from 'lucide-react';
@@ -94,9 +94,6 @@ export function PatternFormModal({
     onClose();
   };
 
-  const textareaClass =
-    'w-full px-3.5 py-2.5 text-[13px] leading-[19px] rounded-md transition-colors hover:border-ring/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring font-sans bg-surface-low dark:bg-muted text-foreground placeholder:text-muted-foreground border border-border resize-y';
-
   return (
     <Modal
       isOpen={isOpen}
@@ -114,23 +111,23 @@ export function PatternFormModal({
         />
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <Select
-            label="Category"
+          <Dropdown
+            fieldLabel="Category"
             options={PATTERN_CATEGORIES}
             value={formData.category}
-            onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+            onChange={(val) => setFormData({ ...formData, category: val })}
           />
-          <Select
-            label="Direction Bias"
+          <Dropdown
+            fieldLabel="Direction Bias"
             options={DIRECTION_BIAS}
             value={formData.direction}
-            onChange={(e) => setFormData({ ...formData, direction: e.target.value })}
+            onChange={(val) => setFormData({ ...formData, direction: val })}
           />
-          <Select
-            label="Timeframe"
+          <Dropdown
+            fieldLabel="Timeframe"
             options={TIMEFRAMES.map((t) => ({ value: t, label: t }))}
             value={formData.timeframe}
-            onChange={(e) => setFormData({ ...formData, timeframe: e.target.value })}
+            onChange={(val) => setFormData({ ...formData, timeframe: val })}
           />
         </div>
 
@@ -142,58 +139,38 @@ export function PatternFormModal({
           onChange={(e) => setFormData({ ...formData, defaultRisk: Number(e.target.value) })}
         />
 
-        <div className="space-y-1.5">
-          <label className="block px-0.5 text-[12px] leading-[16px] font-medium text-foreground">
-            Entry Rules
-          </label>
-          <textarea
-            rows={2}
-            className={textareaClass}
-            placeholder="Specific trigger conditions required before opening position"
-            value={formData.entryRules}
-            onChange={(e) => setFormData({ ...formData, entryRules: e.target.value })}
-          />
-        </div>
+        <Textarea
+          label="Entry Rules"
+          rows={2}
+          placeholder="Specific trigger conditions required before opening position"
+          value={formData.entryRules}
+          onChange={(e) => setFormData({ ...formData, entryRules: e.target.value })}
+        />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="space-y-1.5">
-            <label className="block px-0.5 text-[12px] leading-[16px] font-medium text-foreground">
-              Stop Loss Rule
-            </label>
-            <textarea
-              rows={2}
-              className={textareaClass}
-              placeholder="Technical invalidation price level"
-              value={formData.stopLossRule}
-              onChange={(e) => setFormData({ ...formData, stopLossRule: e.target.value })}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <label className="block px-0.5 text-[12px] leading-[16px] font-medium text-foreground">
-              Target Rule (Exit)
-            </label>
-            <textarea
-              rows={2}
-              className={textareaClass}
-              placeholder="Target R-multiple or structural take-profit"
-              value={formData.targetRule}
-              onChange={(e) => setFormData({ ...formData, targetRule: e.target.value })}
-            />
-          </div>
-        </div>
-
-        <div className="space-y-1.5">
-          <label className="block px-0.5 text-[12px] leading-[16px] font-medium text-foreground">
-            Ideal Market Conditions
-          </label>
-          <textarea
+          <Textarea
+            label="Stop Loss Rule"
             rows={2}
-            className={textareaClass}
-            placeholder="e.g. Higher timeframe trend alignment, high volume sessions"
-            value={formData.idealMarket}
-            onChange={(e) => setFormData({ ...formData, idealMarket: e.target.value })}
+            placeholder="Technical invalidation price level"
+            value={formData.stopLossRule}
+            onChange={(e) => setFormData({ ...formData, stopLossRule: e.target.value })}
+          />
+          <Textarea
+            label="Target Rule (Exit)"
+            rows={2}
+            placeholder="Target R-multiple or structural take-profit"
+            value={formData.targetRule}
+            onChange={(e) => setFormData({ ...formData, targetRule: e.target.value })}
           />
         </div>
+
+        <Textarea
+          label="Ideal Market Conditions"
+          rows={2}
+          placeholder="e.g. Higher timeframe trend alignment, high volume sessions"
+          value={formData.idealMarket}
+          onChange={(e) => setFormData({ ...formData, idealMarket: e.target.value })}
+        />
 
         <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">
           <Button variant="secondary" size="md" onClick={onClose}>

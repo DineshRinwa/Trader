@@ -16,8 +16,9 @@ import { ChevronLeft, ChevronRight, Calendar as CalendarIcon } from 'lucide-reac
 import { formatCurrency } from '@/utils/formatters';
 import { dayContextService } from '@/services/dayContextService';
 import { AlertBanner } from '@/components/feedback/AlertBanner';
+import { CalendarGridSkeleton } from '@/components/ui/Skeleton';
 
-export function CalendarView({ trades = [], onSelectDate, variant = 'compact', headerExtra = null }) {
+export function CalendarView({ trades = [], onSelectDate, variant = 'compact', headerExtra = null, isLoading = false }) {
   const isFull = variant === 'full';
   const [currentMonth, setCurrentMonth] = useState(() => {
     if (variant === 'full') {
@@ -131,7 +132,9 @@ export function CalendarView({ trades = [], onSelectDate, variant = 'compact', h
     </div>
   );
 
-  const calendarGrid = (
+  const calendarGrid = isLoading ? (
+    <CalendarGridSkeleton variant={isFull ? 'full' : 'compact'} />
+  ) : (
     <div className="rounded-xl p-6 flex flex-col justify-between h-full border border-border bg-card text-card-foreground font-sans shadow-card transition-colors">
       {!isFull && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-4 border-b border-border">

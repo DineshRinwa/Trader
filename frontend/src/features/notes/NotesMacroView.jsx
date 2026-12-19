@@ -13,12 +13,13 @@ import {
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { Select } from '@/components/ui/Select';
+import { Input, Textarea } from '@/components/ui/Input';
+import { Dropdown } from '@/components/ui/Dropdown';
+import { DatePicker } from '@/components/ui/DatePicker';
 import { Modal } from '@/components/ui/Modal';
-import { Skeleton } from '@/components/ui/Skeleton';
-import { AlertBanner } from '@/components/feedback/AlertBanner';
+import { CardGridSkeleton } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/feedback/EmptyState';
+import { useToast } from '@/context/ToastContext';
 import { CalendarView } from '@/features/calendar/CalendarView';
 import { LabelTagInput } from '@/features/day/LabelTagInput';
 import { DayImageUploader, DayImageThumbnails } from '@/features/day/DayImageUploader';
@@ -54,6 +55,7 @@ export function NotesMacroView({
   initialDate = null,
   onClearInitialDate,
 }) {
+  const toast = useToast();
   const [selectedDate, setSelectedDate] = useState(initialDate || '');
   const [data, setData] = useState({
     notes: [],
@@ -61,7 +63,6 @@ export function NotesMacroView({
     suggestedLabels: { noteLabels: [], macroLabels: [] },
   });
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const [activeNoteLabel, setActiveNoteLabel] = useState('ALL');
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
@@ -89,7 +90,6 @@ export function NotesMacroView({
     images: [],
   });
   const [saving, setSaving] = useState(false);
-  const [modalError, setModalError] = useState('');
 
   useEffect(() => {
     if (initialDate) {
@@ -99,7 +99,6 @@ export function NotesMacroView({
 
   const loadData = useCallback(async () => {
     setLoading(true);
-    setError('');
     try {
       const res = await dayContextService.listAll({
         date: selectedDate || undefined,
@@ -112,11 +111,15 @@ export function NotesMacroView({
         }
       );
     } catch (err) {
-      setError(err.message || 'Failed to load notes and macro context.');
+      toast.error({
+        title: 'Failed to load Notes & Macro',
+        message: err.message || 'Could not fetch notes and macro context.',
+        action: { label: 'Retry', onClick: () => loadData() },
+      });
     } finally {
       setLoading(false);
     }
-  }, [selectedDate]);
+  }, [selectedDate, toast]);
 
   useEffect(() => {
     loadData();
@@ -151,7 +154,6 @@ export function NotesMacroView({
       labels: [],
       images: [],
     });
-    setModalError('');
     setNoteModalOpen(true);
   };
 
@@ -165,7 +167,6 @@ export function NotesMacroView({
       labels: Array.isArray(note.labels) ? note.labels : [],
       images: Array.isArray(note.images) ? note.images : [],
     });
-    setModalError('');
     setNoteModalOpen(true);
   };
 
@@ -179,18 +180,16 @@ export function NotesMacroView({
       labels: Array.isArray(existingMacro?.labels) ? existingMacro.labels : [],
       images: Array.isArray(existingMacro?.images) ? existingMacro.images : [],
     });
-    setModalError('');
     setMacroModalOpen(true);
   };
 
   const handleSaveNote = async (e) => {
     e.preventDefault();
     if (!noteForm.date || !noteForm.title.trim() || !noteForm.content.trim()) {
-      setModalError('Date, title, and note content are required.');
+      toast.warning('Date, title, and note content are required.');
       return;
     }
     setSaving(true);
-    setModalError('');
     try {
       const payload = {
         date: noteForm.date,
@@ -202,13 +201,15 @@ export function NotesMacroView({
       };
       if (editingNoteId) {
         await dayContextService.updateNote(editingNoteId, payload);
+        toast.success('Note updated');
       } else {
         await dayContextService.createNote(payload);
+        toast.success('Note saved');
       }
       setNoteModalOpen(false);
       await loadData();
     } catch (err) {
-      setModalError(err.message || 'Failed to save note.');
+      toast.error(err.message || 'Failed to save note.');
     } finally {
       setSaving(false);
     }
@@ -216,13 +217,13 @@ export function NotesMacroView({
 
   const handleDeleteNote = async (id) => {
     setSaving(true);
-    setError('');
     try {
       await dayContextService.deleteNote(id);
       setConfirmDeleteId(null);
+      toast.success('Note deleted');
       await loadData();
     } catch (err) {
-      setError(err.message || 'Failed to delete note.');
+      toast.error(err.message || 'Failed to delete note.');
     } finally {
       setSaving(false);
     }
@@ -231,11 +232,10 @@ export function NotesMacroView({
   const handleSaveMacro = async (e) => {
     e.preventDefault();
     if (!macroForm.date) {
-      setModalError('Date is required.');
+      toast.warning('Date is required.');
       return;
     }
     setSaving(true);
-    setModalError('');
     try {
       await dayContextService.upsertMacro(macroForm.date, {
         event: macroForm.event,
@@ -245,10 +245,11 @@ export function NotesMacroView({
         labels: macroForm.labels,
         images: macroForm.images,
       });
+      toast.success('Macro context saved');
       setMacroModalOpen(false);
       await loadData();
     } catch (err) {
-      setModalError(err.message || 'Failed to save macro context.');
+      toast.error(err.message || 'Failed to save macro context.');
     } finally {
       setSaving(false);
     }
@@ -321,34 +322,8 @@ export function NotesMacroView({
         </div>
       </section>
 
-      {error && (
-        <AlertBanner
-          type="error"
-          message={
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span>{error}</span>
-              <Button type="button" variant="outline" size="sm" onClick={loadData}>
-                Retry
-              </Button>
-            </div>
-          }
-          onDismiss={() => setError('')}
-        />
-      )}
-
       {loading ? (
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
-          <Card className="p-6 space-y-3">
-            <Skeleton className="h-5 w-40" />
-            <Skeleton className="h-28 w-full" />
-            <Skeleton className="h-28 w-full" />
-          </Card>
-          <Card className="p-6 space-y-3">
-            <Skeleton className="h-5 w-40" />
-            <Skeleton className="h-28 w-full" />
-            <Skeleton className="h-28 w-full" />
-          </Card>
-        </div>
+        <CardGridSkeleton cols={2} count={2} cardHeight="h-64" />
       ) : (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
           {/* LEFT: Notes Cards */}
@@ -591,16 +566,11 @@ export function NotesMacroView({
         maxWidth="max-w-2xl"
       >
         <form onSubmit={handleSaveNote} className="space-y-3.5 overflow-y-auto px-1.5 pt-3 pb-1">
-          {modalError && (
-            <AlertBanner type="error" message={modalError} onDismiss={() => setModalError('')} />
-          )}
-
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <Input
+            <DatePicker
               label="Date *"
-              type="date"
               value={noteForm.date}
-              onChange={(e) => setNoteForm((prev) => ({ ...prev, date: e.target.value }))}
+              onChange={(val) => setNoteForm((prev) => ({ ...prev, date: val }))}
               className="h-9 text-xs"
             />
             <Input
@@ -610,10 +580,10 @@ export function NotesMacroView({
               placeholder="e.g. Liquidity Sweep Rule"
               className="h-9 text-xs"
             />
-            <Select
-              label="Strategy (Optional)"
+            <Dropdown
+              fieldLabel="Strategy (Optional)"
               value={noteForm.patternId}
-              onChange={(e) => setNoteForm((prev) => ({ ...prev, patternId: e.target.value }))}
+              onChange={(val) => setNoteForm((prev) => ({ ...prev, patternId: val }))}
               className="h-9 text-xs"
               options={[
                 { value: '', label: 'General / None' },
@@ -622,18 +592,14 @@ export function NotesMacroView({
             />
           </div>
 
-          <div className="space-y-1">
-            <label className="block px-0.5 text-[12px] leading-[16px] font-medium text-foreground">
-              Note *
-            </label>
-            <textarea
-              rows={4}
-              value={noteForm.content}
-              onChange={(e) => setNoteForm((prev) => ({ ...prev, content: e.target.value }))}
-              placeholder="Write observations, rules, or execution psychology..."
-              className="w-full rounded-md border border-border bg-surface-low dark:bg-muted px-3.5 py-2.5 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
-          </div>
+          <Textarea
+            label="Note *"
+            rows={2}
+            value={noteForm.content}
+            onChange={(e) => setNoteForm((prev) => ({ ...prev, content: e.target.value }))}
+            placeholder="Write observations, rules, or execution psychology..."
+            className="text-xs"
+          />
 
           <div className="space-y-1">
             <label className="block px-0.5 text-[12px] leading-[16px] font-medium text-foreground">
@@ -675,16 +641,11 @@ export function NotesMacroView({
         maxWidth="max-w-2xl"
       >
         <form onSubmit={handleSaveMacro} className="space-y-3.5 overflow-y-auto px-1.5 pt-3 pb-1">
-          {modalError && (
-            <AlertBanner type="error" message={modalError} onDismiss={() => setModalError('')} />
-          )}
-
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Input
+            <DatePicker
               label="Date *"
-              type="date"
               value={macroForm.date}
-              onChange={(e) => setMacroForm((prev) => ({ ...prev, date: e.target.value }))}
+              onChange={(val) => setMacroForm((prev) => ({ ...prev, date: val }))}
               className="h-9 text-xs"
             />
             <Input
@@ -697,20 +658,20 @@ export function NotesMacroView({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Select
-              label="Volatility / Condition"
+            <Dropdown
+              fieldLabel="Volatility / Condition"
               value={macroForm.volatility}
-              onChange={(e) => setMacroForm((prev) => ({ ...prev, volatility: e.target.value }))}
+              onChange={(val) => setMacroForm((prev) => ({ ...prev, volatility: val }))}
               className="h-9 text-xs"
               options={[
                 { value: '', label: 'Select condition' },
                 ...VOLATILITY_OPTIONS.map((opt) => ({ value: opt, label: opt })),
               ]}
             />
-            <Select
-              label="Key Session"
+            <Dropdown
+              fieldLabel="Key Session"
               value={macroForm.session}
-              onChange={(e) => setMacroForm((prev) => ({ ...prev, session: e.target.value }))}
+              onChange={(val) => setMacroForm((prev) => ({ ...prev, session: val }))}
               className="h-9 text-xs"
               options={[
                 { value: '', label: 'Select session' },
@@ -719,18 +680,14 @@ export function NotesMacroView({
             />
           </div>
 
-          <div className="space-y-1">
-            <label className="block px-0.5 text-[12px] leading-[16px] font-medium text-foreground">
-              Macro Summary / Liquidity Conditions
-            </label>
-            <textarea
-              rows={3}
-              value={macroForm.summary}
-              onChange={(e) => setMacroForm((prev) => ({ ...prev, summary: e.target.value }))}
-              placeholder="Describe broader market regime, funding, DXY/BTC correlation, liquidation levels..."
-              className="w-full rounded-md border border-border bg-surface-low dark:bg-muted px-3.5 py-2.5 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
-          </div>
+          <Textarea
+            label="Macro Summary / Liquidity Conditions"
+            rows={2}
+            value={macroForm.summary}
+            onChange={(e) => setMacroForm((prev) => ({ ...prev, summary: e.target.value }))}
+            placeholder="Describe broader market regime, funding, DXY/BTC correlation, liquidation levels..."
+            className="text-xs"
+          />
 
           <div className="space-y-1">
             <label className="block px-0.5 text-[12px] leading-[16px] font-medium text-foreground">

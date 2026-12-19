@@ -1,27 +1,17 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { bybitService } from '@/services/bybitService';
 import { formatCurrency } from '@/utils/formatters';
-import { Button } from '@/components/ui/Button';
-import { AlertBanner } from '@/components/feedback/AlertBanner';
-import { Skeleton } from '@/components/ui/Skeleton';
+import { KpiStripSkeleton } from '@/components/ui/Skeleton';
 import {
-  CloudUpload,
-  FileSpreadsheet,
   CheckCircle2,
   Wallet,
   Archive,
   Percent,
 } from 'lucide-react';
 
-export function PermanentArchiveCard({ onArchiveUpdated }) {
+export function PermanentArchiveCard() {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [syncing, setSyncing] = useState(false);
-  const [backingUp, setBackingUp] = useState(false);
-  const [importing, setImporting] = useState(false);
-  const [lookbackDays, setLookbackDays] = useState(90);
-  const [statusMsg, setStatusMsg] = useState(null);
-  const fileInputRef = useRef(null);
 
   const fetchStats = async () => {
     try {
@@ -40,78 +30,12 @@ export function PermanentArchiveCard({ onArchiveUpdated }) {
     fetchStats();
   }, []);
 
-  const handleSync = async () => {
-    try {
-      setSyncing(true);
-      setStatusMsg(null);
-      const res = await bybitService.syncArchive(lookbackDays);
-      setStatusMsg({
-        type: 'success',
-        text: `Sync complete! Synced ${res.data.fetchedCount} trades (${res.data.newArchivedCount} new trades permanently archived).`,
-      });
-      await fetchStats();
-      if (onArchiveUpdated) onArchiveUpdated();
-    } catch (err) {
-      setStatusMsg({
-        type: 'error',
-        text: err.message || 'Failed to sync trades with Bybit API.',
-      });
-    } finally {
-      setSyncing(false);
-    }
-  };
-
-  const handleDriveBackup = async () => {
-    try {
-      setBackingUp(true);
-      setStatusMsg(null);
-      const res = await bybitService.backupToGoogleDrive();
-      setStatusMsg({
-        type: 'success',
-        text: `Backup uploaded to Google Drive! File: ${res.data?.fileName || 'Trading_Journal_Backup.csv'} (${res.data?.totalTradesArchived || 0} trades).`,
-      });
-    } catch (err) {
-      setStatusMsg({
-        type: 'error',
-        text: err.message || 'Failed to backup archive to Google Drive.',
-      });
-    } finally {
-      setBackingUp(false);
-    }
-  };
-
-  const handleFileChange = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    try {
-      setImporting(true);
-      setStatusMsg(null);
-      const text = await file.text();
-      const res = await bybitService.importCsv(text);
-      setStatusMsg({
-        type: 'success',
-        text: `Historical CSV imported! Added ${res.data.importedCount} trades (${res.data.duplicatesSkipped} duplicates skipped). Total lifetime trades: ${res.data.totalArchived}.`,
-      });
-      await fetchStats();
-      if (onArchiveUpdated) onArchiveUpdated();
-    } catch (err) {
-      setStatusMsg({
-        type: 'error',
-        text: err.message || 'Failed to parse and import historical CSV.',
-      });
-    } finally {
-      setImporting(false);
-      if (fileInputRef.current) fileInputRef.current.value = '';
-    }
-  };
-
   const totalPnL = stats?.totalPnL || 0;
   const isProfitable = totalPnL >= 0;
 
   return (
     <div className="space-y-6 font-sans">
-      {/* Page Header & Actions Row */}
+      {/* Page Header */}
       <section className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h1 className="text-[28px] md:text-[40px] leading-[34px] md:leading-[46px] font-bold tracking-[-0.025em] text-foreground">
@@ -121,61 +45,11 @@ export function PermanentArchiveCard({ onArchiveUpdated }) {
             {loading ? 'Loading archived trades...' : `${stats?.totalTrades ?? 0} archived trades · ${stats?.winRate ?? 0}% win rate · 2x Safe ($0 Cost) redundancy`}
           </p>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="secondary"
-            size="md"
-            icon={CloudUpload}
-            onClick={handleDriveBackup}
-            isLoading={backingUp}
-          >
-            {backingUp ? 'Uploading...' : 'Backup to Google Drive'}
-          </Button>
-
-          <input
-            type="file"
-            ref={fileInputRef}
-            onChange={handleFileChange}
-            accept=".csv,text/csv"
-            className="hidden"
-          />
-          <Button
-            variant="secondary"
-            size="md"
-            icon={FileSpreadsheet}
-            onClick={() => fileInputRef.current?.click()}
-            isLoading={importing}
-            title="Import official Bybit trade history CSV to backfill trades older than 180 days"
-          >
-            {importing ? 'Importing...' : 'Import Bybit CSV (>6 Mo)'}
-          </Button>
-        </div>
       </section>
-
-      {/* Status / Feedback Banner */}
-      {statusMsg && (
-        <AlertBanner
-          type={statusMsg.type === 'success' ? 'success' : 'error'}
-          message={statusMsg.text}
-          onDismiss={() => setStatusMsg(null)}
-        />
-      )}
 
       {/* 4-Column KPI Strip */}
       {loading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="rounded-xl bg-card border border-border p-6 space-y-4 shadow-card">
-              <div className="flex justify-between">
-                <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-9 w-9 rounded-full" />
-              </div>
-              <Skeleton className="h-8 w-32" />
-              <Skeleton className="h-4 w-full" />
-            </div>
-          ))}
-        </div>
+        <KpiStripSkeleton count={4} />
       ) : (
         <section aria-label="Lifetime performance metrics" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
           {/* 1. Focal Obsidian Card: Lifetime Net P&L */}
