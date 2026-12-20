@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ResponsiveContainer,
   ComposedChart,
@@ -14,36 +14,42 @@ import {
 } from 'recharts';
 import { formatCurrency, formatDate } from '@/utils/formatters';
 import { calculateStrategyEdge } from '@/utils/calculations';
-import { bybitService } from '@/services/bybitService';
 import {
   Trophy,
   Activity,
   Layers,
+  Coins,
 } from 'lucide-react';
+import { Dropdown } from '@/components/ui/Dropdown';
 import { PermanentArchiveCard } from './PermanentArchiveCard';
+import { AnalyticsInsights } from './AnalyticsInsights';
 import { ChartCardSkeleton } from '@/components/ui/Skeleton';
 
-export function AnalyticsView({ trades = [], patterns = [], isLoading = false }) {
-  const [archivedFallbackTrades, setArchivedFallbackTrades] = useState([]);
+export function AnalyticsView({ trades = [], patterns = [], isLoading = false, headerExtra = null }) {
+  const [selectedSymbol, setSelectedSymbol] = useState('ALL');
 
-  // Fetch permanent archived trades if incoming trades array is empty
-  useEffect(() => {
-    if (!trades || trades.length === 0) {
-      bybitService.getAllArchived()
-        .then((res) => {
-          if (res?.data && Array.isArray(res.data)) {
-            setArchivedFallbackTrades(res.data);
-          }
-        })
-        .catch(() => {});
+  const symbolOptions = useMemo(() => {
+    const counts = new Map();
+    for (const t of trades) {
+      const sym = String(t.symbol || '').toUpperCase();
+      if (!sym) continue;
+      counts.set(sym, (counts.get(sym) || 0) + 1);
     }
+    const sorted = Array.from(counts.keys()).sort((a, b) => a.localeCompare(b));
+    return [
+      { value: 'ALL', label: 'All Coins', icon: Coins, badge: `${trades.length}` },
+      ...sorted.map((sym) => ({
+        value: sym,
+        label: sym,
+        badge: `${counts.get(sym)}`,
+      })),
+    ];
   }, [trades]);
 
-  // Use passed trades or fallback to permanent archive
   const activeTrades = useMemo(() => {
-    if (trades && trades.length > 0) return trades;
-    return archivedFallbackTrades;
-  }, [trades, archivedFallbackTrades]);
+    if (selectedSymbol === 'ALL') return trades;
+    return trades.filter((t) => String(t.symbol || '').toUpperCase() === selectedSymbol);
+  }, [trades, selectedSymbol]);
 
   // Generate chronologically sorted chart data with bucketed and cumulative P&L
   const chartData = useMemo(() => {
@@ -102,8 +108,26 @@ export function AnalyticsView({ trades = [], patterns = [], isLoading = false })
 
   return (
     <div className="space-y-8 font-sans animate-fade-in">
-      {/* Permanent Archival Header & 4-Column KPI Strip */}
-      <PermanentArchiveCard />
+      {/* Filtered KPI Header & 4-Column KPI Strip */}
+      <PermanentArchiveCard
+        trades={activeTrades}
+        isLoading={isLoading}
+        headerExtra={
+          <>
+            <Dropdown
+              label="Coin"
+              value={selectedSymbol}
+              onChange={setSelectedSymbol}
+              options={symbolOptions}
+              icon={Coins}
+              placeholder="All Coins"
+              className="min-w-[155px]"
+              listClassName="max-h-[204px]"
+            />
+            {headerExtra}
+          </>
+        }
+      />
 
       {/* 1. Cumulative P&L Curve & Trade Outcomes */}
       {isLoading ? (
@@ -274,7 +298,10 @@ export function AnalyticsView({ trades = [], patterns = [], isLoading = false })
         </div>
       )}
 
-      {/* 3. Strategy Edge & Drawdown Leaderboard Table */}
+      {/* 3. Drawdown, Fee Drag, Long/Short, Session, Duration & Coin Insights */}
+      <AnalyticsInsights trades={activeTrades} isLoading={isLoading} />
+
+      {/* 4. Strategy Edge & Drawdown Leaderboard Table */}
       <div className="rounded-xl p-6 space-y-5 bg-card border border-border shadow-card">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-border">
           <div className="flex items-center gap-3">

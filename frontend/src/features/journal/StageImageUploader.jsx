@@ -18,6 +18,7 @@ export function StageImageUploader({
   onChange,
   orderKey,
   driveConnected = false,
+  readOnly = false,
 }) {
   const inputRef = useRef(null);
   const [uploading, setUploading] = useState(false);
@@ -108,35 +109,39 @@ export function StageImageUploader({
         </div>
 
         <div className="flex items-center gap-2">
-          <input
-            ref={inputRef}
-            type="file"
-            accept="image/*"
-            multiple
-            className="hidden"
-            onChange={(e) => handleFiles(e.target.files)}
-          />
-          {!isDriveReady ? (
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={handleConnectDrive}
-              icon={Link2}
-            >
-              {authExpired ? 'Reconnect Google Drive' : 'Connect Google Drive'}
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              disabled={uploading}
-              onClick={() => inputRef.current?.click()}
-              icon={uploading ? Loader2 : ImagePlus}
-            >
-              {uploading ? 'Uploading to Drive...' : 'Add Charts'}
-            </Button>
+          {!readOnly && (
+            <>
+              <input
+                ref={inputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                className="hidden"
+                onChange={(e) => handleFiles(e.target.files)}
+              />
+              {!isDriveReady ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleConnectDrive}
+                  icon={Link2}
+                >
+                  {authExpired ? 'Reconnect Google Drive' : 'Connect Google Drive'}
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={uploading}
+                  onClick={() => inputRef.current?.click()}
+                  icon={uploading ? Loader2 : ImagePlus}
+                >
+                  {uploading ? 'Uploading to Drive...' : 'Add Charts'}
+                </Button>
+              )}
+            </>
           )}
         </div>
       </div>
@@ -171,14 +176,16 @@ export function StageImageUploader({
                 >
                   <Maximize2 className="w-3.5 h-3.5" />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => handleRemove(img.id)}
-                  aria-label="Remove chart"
-                  className="w-7 h-7 rounded-full bg-loss-surface text-on-loss-surface flex items-center justify-center hover:opacity-90 cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
+                {!readOnly && (
+                  <button
+                    type="button"
+                    onClick={() => handleRemove(img.id)}
+                    aria-label="Remove chart"
+                    className="w-7 h-7 rounded-full bg-loss-surface text-on-loss-surface flex items-center justify-center hover:opacity-90 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
             </div>
           ))}

@@ -109,6 +109,7 @@ export const tradeService = {
     });
 
     let journalPatternMap = new Map();
+    let journalRuleMap = new Map();
     try {
       const journalRows = await db
         .select({
@@ -116,17 +117,22 @@ export const tradeService = {
           tradeId: tradeJournals.tradeId,
           bybitOrderId: tradeJournals.bybitOrderId,
           patternId: tradeJournals.patternId,
+          followedPlan: tradeJournals.followedPlan,
         })
         .from(tradeJournals);
       for (const j of journalRows) {
-        if (!j.patternId) continue;
-        if (j.tradeId) journalPatternMap.set(String(j.tradeId), j.patternId);
-        if (j.bybitOrderId) journalPatternMap.set(String(j.bybitOrderId), j.patternId);
+        const keys = [];
+        if (j.tradeId) keys.push(String(j.tradeId));
+        if (j.bybitOrderId) keys.push(String(j.bybitOrderId));
         if (j.orderKey) {
-          journalPatternMap.set(String(j.orderKey), j.patternId);
+          keys.push(String(j.orderKey));
           if (String(j.orderKey).startsWith('TRADE:')) {
-            journalPatternMap.set(String(j.orderKey).slice(6), j.patternId);
+            keys.push(String(j.orderKey).slice(6));
           }
+        }
+        for (const k of keys) {
+          if (j.patternId) journalPatternMap.set(k, j.patternId);
+          if (typeof j.followedPlan === 'boolean') journalRuleMap.set(k, j.followedPlan);
         }
       }
     } catch {
@@ -134,12 +140,22 @@ export const tradeService = {
     }
 
     let combined = Array.from(tradeMap.values()).map((t) => {
-      if (t.patternId) return t;
+      const idKey = String(t.id);
+      const tradeKey = `TRADE:${t.id}`;
       const linkedPatternId =
-        journalPatternMap.get(String(t.id)) ||
-        journalPatternMap.get(`TRADE:${t.id}`) ||
+        t.patternId ||
+        journalPatternMap.get(idKey) ||
+        journalPatternMap.get(tradeKey) ||
         null;
-      return linkedPatternId ? { ...t, patternId: linkedPatternId } : t;
+      const linkedRule =
+        typeof t.followedRules === 'boolean'
+          ? t.followedRules
+          : journalRuleMap.get(idKey) ?? journalRuleMap.get(tradeKey) ?? undefined;
+      return {
+        ...t,
+        ...(linkedPatternId ? { patternId: linkedPatternId } : {}),
+        ...(typeof linkedRule === 'boolean' ? { followedRules: linkedRule } : {}),
+      };
     });
 
     if (patternId && patternId !== 'ALL') {

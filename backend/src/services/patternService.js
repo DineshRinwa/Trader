@@ -3,12 +3,26 @@ import { db } from '../config/db.js';
 import { patterns } from '../db/schema/patterns.js';
 import { trades } from '../db/schema/trades.js';
 
+let playbookColEnsured = false;
+async function ensurePlaybookCol() {
+  if (playbookColEnsured) return;
+  try {
+    await db.execute(sql`
+      ALTER TABLE "patterns" ADD COLUMN IF NOT EXISTS "playbook_url" text;
+    `);
+    playbookColEnsured = true;
+  } catch {
+    // Non-fatal if offline
+  }
+}
+
 export const patternService = {
   /**
    * Retrieves all patterns (optionally filtered by archived status)
    */
   async getAll({ userId, includeArchived = true } = {}) {
     try {
+      await ensurePlaybookCol();
       let query = db.select().from(patterns);
       if (!includeArchived) {
         query = query.where(eq(patterns.isArchived, false));

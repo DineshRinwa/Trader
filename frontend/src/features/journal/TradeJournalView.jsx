@@ -4,6 +4,7 @@ import { driveService } from '@/services/driveService';
 import { tradeJournalService } from '@/services/tradeJournalService';
 import { formatCurrency } from '@/utils/formatters';
 import { StageImageUploader } from '@/features/journal/StageImageUploader';
+import { PositionSizeCalculator } from '@/features/journal/PositionSizeCalculator';
 import { JournalReportView } from '@/features/journal/JournalReportView';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
@@ -24,6 +25,7 @@ import {
   Search,
   ShieldAlert,
   Target,
+  Trash2,
   X,
 } from 'lucide-react';
 
@@ -74,6 +76,16 @@ const SESSION_OPTIONS = [
   { value: 'WEEKEND', label: 'Weekend / Low Liquidity' },
 ];
 
+const MISTAKE_TAG_PRESETS = [
+  'FOMO',
+  'Early Exit',
+  'Over-sized',
+  'Moved SL',
+  'Revenge Trade',
+  'Late Entry',
+  'No Confluence',
+];
+
 const EMPTY_FORM = {
   id: null,
   orderKey: '',
@@ -102,6 +114,8 @@ const EMPTY_FORM = {
   liqHit: '',
   postPsychology: '',
   mistakes: '',
+  mistakeTags: [],
+  followedPlan: null,
   bestExecution: '',
   nextTimeImprovement: '',
   preImages: [],
@@ -167,7 +181,9 @@ export function normalizeSide(side) {
 export function buildOrderKeyFromLiveItem(item) {
   if (!item) return '';
   if (item.orderId) return item.orderId;
-  return `POS:${item.symbol || 'UNKNOWN'}:${normalizeSide(item.side)}`;
+  const suffix = item.openOrderId || item.createdTime;
+  const base = `POS:${item.symbol || 'UNKNOWN'}:${normalizeSide(item.side)}`;
+  return suffix ? `${base}:${suffix}` : base;
 }
 
 function mapLiveResponseToItems(liveRes) {
@@ -182,7 +198,7 @@ function mapLiveResponseToItems(liveRes) {
     );
     return {
       orderKey: buildOrderKeyFromLiveItem(p),
-      bybitOrderId: null,
+      bybitOrderId: p.openOrderId || null,
       symbol: p.symbol,
       side: normalizeSide(p.side),
       orderType: 'LIVE_POSITION',
@@ -230,11 +246,20 @@ function findMatchingJournal(key, fallbackItem, journals = []) {
     if (byTrade) return byTrade;
   }
 
+  if (fallbackItem?.bybitOrderId) {
+    const byOrder = journals.find((j) => j.bybitOrderId === fallbackItem.bybitOrderId);
+    if (byOrder) return byOrder;
+  }
+
   if (fallbackItem?.symbol && fallbackItem?.orderType === 'LIVE_POSITION') {
     const sym = String(fallbackItem.symbol).toUpperCase();
     const side = normalizeSide(fallbackItem.side);
+    const legacyKey = `POS:${sym}:${side}`;
     return journals.find(
       (j) =>
+        !j.tradeId &&
+        !j.bybitOrderId &&
+        j.orderKey === legacyKey &&
         String(j.symbol || '').toUpperCase() === sym &&
         normalizeSide(j.side) === side &&
         (j.status === 'PRE_TRADE' || j.status === 'MONITORING')
@@ -249,6 +274,7 @@ export function TradeJournalView({
   initialOrder = null,
   initialTradeTarget = null,
   onJournalSaved,
+  readOnly = false,
 }) {
   const toast = useToast();
   const [subPage, setSubPage] = useState('LIVE'); // 'LIVE' | 'COMPLETED' | 'FILLED'
@@ -260,8 +286,11 @@ export function TradeJournalView({
   const [driveConnected, setDriveConnected] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [confirmDeleteJournal, setConfirmDeleteJournal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [datePreset, setDatePreset] = useState('ALL');
+  const [reviewFilter, setReviewFilter] = useState('ALL'); // 'ALL' | 'NEEDS_REVIEW' | 'REVIEWED'
   const [customStartDate, setCustomStartDate] = useState('');
   const [customEndDate, setCustomEndDate] = useState('');
   const liveInFlightRef = useRef(false);
@@ -355,17 +384,16 @@ export function TradeJournalView({
       const tradeKey = `TRADE:${t.id}`;
       const side = normalizeSide(t.direction || t.side);
       const sym = String(t.symbol || '').toUpperCase();
+      const closedMs = Number(t.closedTime || 0) || (t.dateClosed ? new Date(`${t.dateClosed}T23:59:59`).getTime() : Date.now());
       const matched =
         savedJournals.find((j) => j.orderKey === tradeKey || (t.id && j.tradeId === t.id)) ||
-        savedJournals.find(
-          (j) =>
-            !j.tradeId &&
-            !liveOrderKeys.has(j.orderKey) &&
-            !claimedKeys.has(j.orderKey) &&
-            String(j.symbol || '').toUpperCase() === sym &&
-            normalizeSide(j.side) === side &&
-            (j.status === 'PRE_TRADE' || j.status === 'MONITORING')
-        );
+        savedJournals.find((j) => {
+          if (j.tradeId || liveOrderKeys.has(j.orderKey) || claimedKeys.has(j.orderKey)) return false;
+          if (String(j.symbol || '').toUpperCase() !== sym || normalizeSide(j.side) !== side) return false;
+          if (j.status !== 'PRE_TRADE' && j.status !== 'MONITORING') return false;
+          const jCreatedMs = j.createdAt ? new Date(j.createdAt).getTime() : 0;
+          return !jCreatedMs || jCreatedMs <= closedMs + 60000;
+        });
       if (matched?.orderKey) {
         claimedKeys.add(matched.orderKey);
       }
@@ -504,6 +532,11 @@ export function TradeJournalView({
     return activeQueue
       .filter((item) => {
         if (q && !String(item.symbol || '').toUpperCase().includes(q)) return false;
+        if (subPage === 'COMPLETED' && reviewFilter !== 'ALL') {
+          const isReviewed = String(item.badgeText || '').includes('Reviewed');
+          if (reviewFilter === 'REVIEWED' && !isReviewed) return false;
+          if (reviewFilter === 'NEEDS_REVIEW' && isReviewed) return false;
+        }
         const ts = getQueueTimestamp(item);
         if (minPresetTs !== null && ts < minPresetTs) return false;
         if (minCustomTs !== null && ts < minCustomTs) return false;
@@ -511,13 +544,14 @@ export function TradeJournalView({
         return true;
       })
       .sort((a, b) => getQueueTimestamp(b) - getQueueTimestamp(a));
-  }, [activeQueue, subPage, searchQuery, datePreset, customStartDate, customEndDate]);
+  }, [activeQueue, subPage, searchQuery, reviewFilter, datePreset, customStartDate, customEndDate]);
 
   const selectByKey = useCallback(
     (key, fallbackItem = null, targetSubPage = subPage) => {
       const existing = findMatchingJournal(key, fallbackItem, savedJournals);
       const resolvedKey = existing?.orderKey || key;
       setActiveKey(resolvedKey);
+      setConfirmDeleteJournal(false);
 
       if (targetSubPage === 'LIVE') {
         setActiveStageTab('PRE');
@@ -549,6 +583,8 @@ export function TradeJournalView({
           preImages: Array.isArray(existing.preImages) ? existing.preImages : [],
           slImages: Array.isArray(existing.slImages) ? existing.slImages : [],
           tpImages: Array.isArray(existing.tpImages) ? existing.tpImages : [],
+          mistakeTags: Array.isArray(existing.mistakeTags) ? existing.mistakeTags : [],
+          followedPlan: typeof existing.followedPlan === 'boolean' ? existing.followedPlan : null,
         };
         savedBaselineRef.current = JSON.stringify(nextForm);
         setFormData(nextForm);
@@ -669,6 +705,7 @@ export function TradeJournalView({
 
   const handleSave = async (e) => {
     e.preventDefault();
+    if (readOnly) return;
     if (!activeKey || !formData.symbol.trim()) {
       toast.error('Select an order or trade first.');
       return;
@@ -749,12 +786,46 @@ export function TradeJournalView({
     }
   };
 
+  const handleDeleteJournal = async () => {
+    if (readOnly || !formData.id) return;
+    setIsDeleting(true);
+    try {
+      await tradeJournalService.remove(formData.id);
+      setSavedJournals((prev) => prev.filter((j) => j.id !== formData.id));
+      setConfirmDeleteJournal(false);
+      savedBaselineRef.current = null;
+      setFormData((prev) => ({
+        ...EMPTY_FORM,
+        orderKey: prev.orderKey,
+        tradeId: prev.tradeId,
+        bybitOrderId: prev.bybitOrderId,
+        symbol: prev.symbol,
+        side: prev.side,
+        orderType: prev.orderType,
+        entryPrice: prev.entryPrice,
+        stopLoss: prev.stopLoss,
+        takeProfit: prev.takeProfit,
+      }));
+      onJournalSaved?.();
+      toast.success('Trade journal deleted.');
+    } catch (err) {
+      toast.error(err.message || 'Failed to delete trade journal.');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
   const patternOptions = useMemo(
     () => [
       { value: '', label: 'Select strategy / setup...' },
-      ...patterns.filter((p) => !p.isArchived).map((p) => ({ value: p.id, label: p.name })),
+      ...patterns
+        .filter((p) => !p.isArchived || p.id === formData.patternId)
+        .map((p) => ({
+          value: p.id,
+          label: p.isArchived ? `${p.name} (Archived)` : p.name,
+        })),
     ],
-    [patterns]
+    [patterns, formData.patternId]
   );
 
   const completedTradeDetails = useMemo(() => {
@@ -811,7 +882,10 @@ export function TradeJournalView({
     return () => clearInterval(id);
   }, [activeLivePosition?.createdTime]);
 
-  const setField = (key, value) => setFormData((prev) => ({ ...prev, [key]: value }));
+  const setField = (key, value) => {
+    if (readOnly) return;
+    setFormData((prev) => ({ ...prev, [key]: value }));
+  };
 
   const driveSessionLabel = formData.symbol
     ? `${formData.symbol}_${formData.side}`
@@ -982,6 +1056,29 @@ export function TradeJournalView({
                   }}
                 />
               </div>
+
+              {subPage === 'COMPLETED' && (
+                <div className="flex items-center gap-1 pt-0.5">
+                  {[
+                    { id: 'ALL', label: 'All' },
+                    { id: 'NEEDS_REVIEW', label: 'Needs Review' },
+                    { id: 'REVIEWED', label: 'Reviewed' },
+                  ].map((rf) => (
+                    <button
+                      key={rf.id}
+                      type="button"
+                      onClick={() => setReviewFilter(rf.id)}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer ${
+                        reviewFilter === rf.id
+                          ? 'bg-primary text-primary-foreground border-primary'
+                          : 'bg-surface-low dark:bg-muted border-border text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      {rf.label}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
@@ -1108,17 +1205,61 @@ export function TradeJournalView({
                 </span>
               </div>
 
-              <div className="flex items-center gap-2">
-                <Button
-                  type="submit"
-                  variant="primary"
-                  size="md"
-                  icon={Save}
-                  isLoading={isSaving}
-                  disabled={!activeKey || !formData.symbol}
-                >
-                  Save Journal
-                </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                {readOnly ? (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-muted border border-border text-xs font-medium text-muted-foreground">
+                    <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                    Read-Only
+                  </span>
+                ) : (
+                  <>
+                    {formData.id && (
+                      confirmDeleteJournal ? (
+                        <div className="inline-flex items-center gap-1.5">
+                          <Button
+                            type="button"
+                            variant="danger"
+                            size="sm"
+                            isLoading={isDeleting}
+                            onClick={handleDeleteJournal}
+                          >
+                            Confirm
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            disabled={isDeleting}
+                            onClick={() => setConfirmDeleteJournal(false)}
+                          >
+                            Cancel
+                          </Button>
+                        </div>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          icon={Trash2}
+                          onClick={() => setConfirmDeleteJournal(true)}
+                          title="Delete saved journal"
+                        >
+                          Delete
+                        </Button>
+                      )
+                    )}
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      size="md"
+                      icon={Save}
+                      isLoading={isSaving}
+                      disabled={!activeKey || !formData.symbol}
+                    >
+                      Save Journal
+                    </Button>
+                  </>
+                )}
               </div>
             </div>
 
@@ -1372,7 +1513,7 @@ export function TradeJournalView({
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
               <Dropdown
                 fieldLabel="Strategy / Setup *"
                 options={patternOptions}
@@ -1385,8 +1526,48 @@ export function TradeJournalView({
                 value={formData.status}
                 onChange={(val) => setField('status', val)}
               />
+              <div className="space-y-1.5">
+                <span className="block px-0.5 text-[12px] leading-[16px] font-medium text-foreground">
+                  Followed Plan?
+                </span>
+                <div className="grid grid-cols-2 gap-1.5 h-[42px] p-1 rounded-md border border-border bg-surface-low dark:bg-muted">
+                  <button
+                    type="button"
+                    disabled={readOnly}
+                    onClick={() => setField('followedPlan', formData.followedPlan === true ? null : true)}
+                    className={`rounded text-xs font-semibold transition-colors cursor-pointer ${
+                      formData.followedPlan === true
+                        ? 'bg-profit-surface text-on-profit-surface'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    Yes
+                  </button>
+                  <button
+                    type="button"
+                    disabled={readOnly}
+                    onClick={() => setField('followedPlan', formData.followedPlan === false ? null : false)}
+                    className={`rounded text-xs font-semibold transition-colors cursor-pointer ${
+                      formData.followedPlan === false
+                        ? 'bg-loss-surface text-on-loss-surface'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    No
+                  </button>
+                </div>
+              </div>
             </div>
           </Card>
+
+          {subPage === 'LIVE' && !readOnly && (
+            <PositionSizeCalculator
+              entryPrice={formData.entryPrice}
+              stopLoss={formData.stopLoss}
+              takeProfit={formData.takeProfit}
+              leverage={activeLivePosition?.leverage || 1}
+            />
+          )}
 
           {/* Read-Only Pre-Trade Summary on Completed / Filled Sub-Pages if previously recorded */}
           {(subPage === 'COMPLETED' || subPage === 'FILLED') && hasSavedPreTradeSummary && (
@@ -1409,9 +1590,21 @@ export function TradeJournalView({
             </Card>
           )}
 
-          {/* Stage Tabs per Sub-Page (SL & TP only on Completed and Filled) */}
+          {/* Stage Tabs per Sub-Page (PRE, SL & TP on Completed and Filled) */}
           {(subPage === 'COMPLETED' || subPage === 'FILLED') && (
             <div className="inline-flex flex-wrap items-center gap-1 p-1.5 rounded-full bg-card border border-border self-start shadow-card">
+              <button
+                type="button"
+                onClick={() => setActiveStageTab('PRE')}
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                  activeStageTab === 'PRE'
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+                }`}
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                Pre-Trade ({formData.preImages?.length || 0})
+              </button>
               <button
                 type="button"
                 onClick={() => setActiveStageTab('SL')}
@@ -1439,8 +1632,9 @@ export function TradeJournalView({
             </div>
           )}
 
-          {/* Stage 1 Form (Sub-Page A Live & Limit only) */}
-          {subPage === 'LIVE' && (
+          <div className={`space-y-5 ${readOnly ? 'select-text' : ''}`}>
+          {/* Stage 1 Form (Live & Limit, or Pre-Trade backfill on Completed/Filled) */}
+          {(subPage === 'LIVE' || ((subPage === 'COMPLETED' || subPage === 'FILLED') && activeStageTab === 'PRE')) && (
             <Card className="p-6 space-y-4 shadow-card">
               <Textarea
                 label="Why Take This Trade & Reason Behind Setup *"
@@ -1510,6 +1704,7 @@ export function TradeJournalView({
                 onChange={(imgs) => setField('preImages', imgs)}
                 orderKey={driveSessionLabel}
                 driveConnected={driveConnected}
+                readOnly={readOnly}
               />
             </Card>
           )}
@@ -1554,6 +1749,7 @@ export function TradeJournalView({
                 onChange={(imgs) => setField('slImages', imgs)}
                 orderKey={driveSessionLabel}
                 driveConnected={driveConnected}
+                readOnly={readOnly}
               />
             </Card>
           )}
@@ -1599,6 +1795,37 @@ export function TradeJournalView({
                 />
               </div>
 
+              <div className="space-y-1.5">
+                <span className="block px-0.5 text-[12px] leading-[16px] font-medium text-foreground">
+                  Mistake Tags (for Analytics)
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {MISTAKE_TAG_PRESETS.map((tag) => {
+                    const active = (formData.mistakeTags || []).includes(tag);
+                    return (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => {
+                          const cur = Array.isArray(formData.mistakeTags) ? formData.mistakeTags : [];
+                          setField(
+                            'mistakeTags',
+                            active ? cur.filter((t) => t !== tag) : [...cur, tag]
+                          );
+                        }}
+                        className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-loss-surface text-on-loss-surface border-loss/40'
+                            : 'bg-surface-low text-muted-foreground border-border hover:text-foreground'
+                        }`}
+                      >
+                        {tag}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Textarea
                   label="What Was Best Executed *"
@@ -1623,9 +1850,12 @@ export function TradeJournalView({
                 onChange={(imgs) => setField('tpImages', imgs)}
                 orderKey={driveSessionLabel}
                 driveConnected={driveConnected}
+                readOnly={readOnly}
               />
             </Card>
           )}
+
+          </div>
 
           <div className="flex items-center justify-end gap-2">
             <CheckCircle2 className="w-4 h-4 text-profit-text" />

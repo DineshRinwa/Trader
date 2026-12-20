@@ -54,6 +54,7 @@ export function NotesMacroView({
   patterns = [],
   initialDate = null,
   onClearInitialDate,
+  readOnly = false,
 }) {
   const toast = useToast();
   const [selectedDate, setSelectedDate] = useState(initialDate || '');
@@ -303,22 +304,26 @@ export function NotesMacroView({
           >
             Calendar
           </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            icon={Plus}
-            onClick={openAddNote}
-          >
-            Add Note
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            icon={Globe}
-            onClick={() => openAddMacro(selectedDate ? data.macros?.[0] || null : null)}
-          >
-            Add Macro
-          </Button>
+          {!readOnly && (
+            <>
+              <Button
+                variant="primary"
+                size="sm"
+                icon={Plus}
+                onClick={openAddNote}
+              >
+                Add Note
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={Globe}
+                onClick={() => openAddMacro(selectedDate ? data.macros?.[0] || null : null)}
+              >
+                Add Macro
+              </Button>
+            </>
+          )}
         </div>
       </section>
 
@@ -375,8 +380,8 @@ export function NotesMacroView({
                     ? `No notes logged for ${formatDate(selectedDate, 'MMM dd, yyyy')}.`
                     : 'Click "Add Note" to capture strategy rules, setups, or psychology notes.'
                 }
-                actionLabel="Add Note"
-                onAction={openAddNote}
+                actionLabel={readOnly ? undefined : 'Add Note'}
+                onAction={readOnly ? undefined : openAddNote}
               />
             ) : (
               <div className="space-y-3">
@@ -395,6 +400,7 @@ export function NotesMacroView({
                           <h3 className="text-sm font-semibold text-foreground">{note.title}</h3>
                         </div>
 
+                        {!readOnly && (
                         <div className="flex items-center gap-1 shrink-0">
                           {confirmDeleteId === note.id ? (
                             <>
@@ -439,6 +445,7 @@ export function NotesMacroView({
                             </>
                           )}
                         </div>
+                        )}
                       </div>
 
                       <p className="text-xs text-foreground/90 whitespace-pre-wrap leading-relaxed">
@@ -485,8 +492,8 @@ export function NotesMacroView({
                     ? `No macro context saved for ${formatDate(selectedDate, 'MMM dd, yyyy')}.`
                     : 'Click "Add Macro" to record key events, volatility, and session conditions.'
                 }
-                actionLabel="Add Macro"
-                onAction={() => openAddMacro(null)}
+                actionLabel={readOnly ? undefined : 'Add Macro'}
+                onAction={readOnly ? undefined : () => openAddMacro(null)}
               />
             ) : (
               <div className="space-y-3">
@@ -506,6 +513,7 @@ export function NotesMacroView({
                         </h3>
                       </div>
 
+                      {!readOnly && (
                       <button
                         type="button"
                         onClick={() => openAddMacro(macro)}
@@ -515,6 +523,7 @@ export function NotesMacroView({
                       >
                         <Pencil className="w-3.5 h-3.5" />
                       </button>
+                      )}
                     </div>
 
                     {macro.summary && (

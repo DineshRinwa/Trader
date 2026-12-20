@@ -7,11 +7,13 @@ import cors from 'cors';
 import helmet from 'helmet';
 import { ENV } from './src/config/env.js';
 import { testDbConnection } from './src/config/db.js';
+import { initBybitConfig } from './src/config/bybit.js';
 import apiRoutes from './src/routes/index.js';
 import { errorHandler } from './src/middlewares/errorHandler.js';
 import { bybitAutoSync } from './src/services/bybitAutoSync.js';
 
 const app = express();
+app.set('trust proxy', 1);
 
 // Security & Parsing Middlewares
 app.use(helmet({ crossOriginResourcePolicy: false }));
@@ -42,6 +44,7 @@ app.use(errorHandler);
 // Start Server
 async function startServer() {
   await testDbConnection();
+  await initBybitConfig();
 
   app.listen(ENV.PORT, () => {
     console.log(`

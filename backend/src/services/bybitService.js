@@ -5,6 +5,8 @@ import { fileURLToPath } from 'url';
 import { Readable } from 'stream';
 import { loadBybitConfig, getBybitBaseUrl, isBybitConnected } from '../config/bybit.js';
 import { getDriveClient, loadTokens } from '../config/googleDrive.js';
+import { appSettingsService } from './appSettingsService.js';
+import { parseBybitCsvText, deduplicateParsedCsvTrades } from '../utils/bybitCsvParser.js';
 import { ENV } from '../config/env.js';
 import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import { db } from '../config/db.js';
@@ -16,6 +18,25 @@ const ARCHIVE_FILE = path.resolve(__dirname, '../../.trades_archive.json');
 let archiveCache = null;
 let archiveLoadedFromDb = false;
 const liveProtectionCache = new Map();
+let protectionCacheLoaded = false;
+
+async function ensureProtectionCacheLoaded() {
+  if (protectionCacheLoaded) return;
+  protectionCacheLoaded = true;
+  const saved = await appSettingsService.get('live_protection_cache');
+  if (saved && typeof saved === 'object') {
+    for (const [key, val] of Object.entries(saved)) {
+      if (val && (val.stopLoss || val.takeProfit)) {
+        liveProtectionCache.set(key, val);
+      }
+    }
+  }
+}
+
+function persistProtectionCache() {
+  const entries = Array.from(liveProtectionCache.entries()).slice(-50);
+  appSettingsService.set('live_protection_cache', Object.fromEntries(entries)).catch(() => {});
+}
 
 const RECV_WINDOW = '5000';
 
@@ -505,6 +526,7 @@ export const bybitService = {
    * Ensures archived Bybit trades are loaded from the PostgreSQL trades table (with local JSON fallback/seed).
    */
   async ensureArchiveLoaded() {
+    await ensureProtectionCacheLoaded();
     if (archiveLoadedFromDb && archiveCache !== null) return archiveCache;
     try {
       // Remove any previously mis-parsed UNKNOWN CSV import rows
@@ -829,213 +851,10 @@ export const bybitService = {
    * Imports historical Bybit CSV export (for trades older than 6 months exported from Bybit website)
    */
   async importBybitCsv(csvContent) {
-    if (!csvContent || typeof csvContent !== 'string') {
-      throw new Error('CSV content is required');
-    }
-
-    const cleaned = csvContent.replace(/^\uFEFF/, '');
-    const lines = cleaned.split(/\r?\n/).filter((l) => l.trim().length > 0);
-    if (lines.length < 2) {
-      throw new Error('CSV must contain a header and at least one data row');
-    }
-
-    const parseCsvRow = (line) => {
-      const cols = [];
-      let current = '';
-      let inQuotes = false;
-      for (let i = 0; i < line.length; i++) {
-        const ch = line[i];
-        if (ch === '"') {
-          if (inQuotes && line[i + 1] === '"') {
-            current += '"';
-            i++;
-          } else {
-            inQuotes = !inQuotes;
-          }
-        } else if (ch === ',' && !inQuotes) {
-          cols.push(current.trim());
-          current = '';
-        } else {
-          current += ch;
-        }
-      }
-      cols.push(current.trim());
-      return cols.map((c) => c.replace(/^["']+|["']+$/g, '').trim());
-    };
-
-    const symbolAliases = ['symbol', 'contracts', 'contract', 'pair', 'market', 'instrument', 'coin'];
-    let headerRowIdx = -1;
-    let headers = [];
-    const scanLimit = Math.min(lines.length - 1, 10);
-    for (let r = 0; r < scanLimit; r++) {
-      const candidate = parseCsvRow(lines[r]).map((h) => h.toLowerCase());
-      if (candidate.some((h) => symbolAliases.some((a) => h.includes(a)))) {
-        headerRowIdx = r;
-        headers = candidate;
-        break;
-      }
-    }
-
-    if (headerRowIdx === -1) {
-      throw new Error('Unrecognized CSV format: missing Symbol / Contracts column.');
-    }
-
-    const findIndex = (names) => headers.findIndex((h) => names.some((n) => h.includes(n)));
-
-    const symbolIdx = findIndex(symbolAliases);
-    const sideIdx = findIndex(['closing direction', 'direction', 'side', 'action', 'type']);
-    const qtyIdx = findIndex(['closed size', 'qty', 'quantity', 'size', 'filled qty']);
-    const entryIdx = findIndex(['entry price', 'avg entry price', 'entry']);
-    const exitIdx = findIndex(['exit price', 'avg exit price', 'exit']);
-    const pnlIdx = findIndex(['closed p&l', 'closed pnl', 'realized pnl', 'pnl']);
-    const openFeeIdx = findIndex(['opening fee', 'open fee']);
-    const closeFeeIdx = findIndex(['closing fee', 'close fee']);
-    const feeIdx = findIndex(['fee paid', 'trading fee', 'fee']);
-    const timeIdx = findIndex(['trade time', 'created time', 'time', 'date']);
-    const orderIdIdx = findIndex(['order no', 'order id', 'trade id', 'id']);
-
-    const parseCsvNum = (val) => {
-      if (!val) return 0;
-      const num = parseFloat(String(val).replace(/,/g, '').replace(/\s*USDT$/i, '').trim());
-      return Number.isFinite(num) ? num : 0;
-    };
-
-    const parseSide = (raw) => {
-      const s = String(raw || '').toLowerCase();
-      if (s.includes('short')) return 'SHORT';
-      if (s.includes('long')) return 'LONG';
-      return s.includes('buy') ? 'LONG' : 'SHORT';
-    };
-
-    const parsedTrades = [];
-    for (let i = headerRowIdx + 1; i < lines.length; i++) {
-      const cols = parseCsvRow(lines[i]);
-      if (cols.length < 4) continue;
-
-      const symbol = (symbolIdx !== -1 ? cols[symbolIdx] : '').toUpperCase().trim();
-      if (!symbol || symbol === 'UNKNOWN') continue;
-
-      const side = parseSide(sideIdx !== -1 ? cols[sideIdx] : 'Buy');
-      const qty = parseCsvNum(qtyIdx !== -1 ? cols[qtyIdx] : '0');
-      const entryPrice = parseCsvNum(entryIdx !== -1 ? cols[entryIdx] : '0');
-      const exitPrice = parseCsvNum(exitIdx !== -1 ? cols[exitIdx] : '0');
-      const closedPnl = parseCsvNum(pnlIdx !== -1 ? cols[pnlIdx] : '0');
-      const openFee = openFeeIdx !== -1 ? Math.abs(parseCsvNum(cols[openFeeIdx])) : 0;
-      const closeFee = closeFeeIdx !== -1 ? Math.abs(parseCsvNum(cols[closeFeeIdx])) : 0;
-      const totalFee =
-        openFee > 0 || closeFee > 0
-          ? Number((openFee + closeFee).toFixed(4))
-          : feeIdx !== -1
-            ? Math.abs(parseCsvNum(cols[feeIdx]))
-            : 0;
-      const rawOrderId = orderIdIdx !== -1 && cols[orderIdIdx] ? cols[orderIdIdx] : '';
-      const rawTime = timeIdx !== -1 ? cols[timeIdx] : new Date().toISOString();
-
-      const parsedDate = new Date(rawTime);
-      const dateClosed = !isNaN(parsedDate.getTime())
-        ? parsedDate.toISOString().split('T')[0]
-        : new Date().toISOString().split('T')[0];
-      const timeClosed = !isNaN(parsedDate.getTime()) ? parsedDate.toLocaleTimeString() : '12:00:00 PM';
-
-      const fingerprintBase = [
-        symbol,
-        side,
-        dateClosed,
-        timeClosed,
-        entryPrice.toFixed(4),
-        exitPrice.toFixed(4),
-        qty.toFixed(4),
-        closedPnl.toFixed(2),
-      ].join('|');
-
-      parsedTrades.push({
-        rawOrderId,
-        fingerprintBase,
-        exchange: 'Bybit',
-        symbol,
-        side,
-        qty,
-        entryPrice,
-        exitPrice,
-        closedPnl,
-        netPnL: Number(closedPnl.toFixed(2)),
-        fee: totalFee,
-        openFee: openFee || undefined,
-        closeFee: closeFee || undefined,
-        dateClosed,
-        timeClosed,
-        source: 'bybit_csv_import',
-      });
-    }
-
-    if (parsedTrades.length === 0) {
-      throw new Error('No valid trade rows found in CSV.');
-    }
-
+    const parsedTrades = parseBybitCsvText(csvContent);
     await this.ensureArchiveLoaded();
     const existingArchive = this.loadArchive();
-    const existingIds = new Set(existingArchive.map((t) => String(t.id)));
-
-    // Pool of existing trades for occurrence-counted fallback matching (handles missing Order ID & identical same-day scalps)
-    const remainingExisting = existingArchive.map((t) => ({
-      symbol: String(t.symbol || '').toUpperCase(),
-      side: String(t.side || '').toUpperCase(),
-      dateClosed: String(t.dateClosed || ''),
-      qty: Number(t.qty ?? t.quantity ?? 0) || 0,
-      entryPrice: Number(t.entryPrice ?? t.entry ?? 0) || 0,
-      exitPrice: Number(t.exitPrice ?? t.exit ?? 0) || 0,
-      netPnL: Number(t.netPnL ?? 0) || 0,
-      used: false,
-    }));
-
-    const isSameDayOrAdjacent = (a, b) => {
-      if (!a || !b) return true;
-      const ta = new Date(a).getTime();
-      const tb = new Date(b).getTime();
-      if (Number.isNaN(ta) || Number.isNaN(tb)) return a === b;
-      return Math.abs(ta - tb) <= 24 * 60 * 60 * 1000;
-    };
-
-    const occurrenceCounts = new Map();
-    const uniqueTradesToArchive = [];
-
-    for (const item of parsedTrades) {
-      const occ = (occurrenceCounts.get(item.fingerprintBase) || 0) + 1;
-      occurrenceCounts.set(item.fingerprintBase, occ);
-
-      const id =
-        item.rawOrderId ||
-        `bybit_csv_${crypto
-          .createHash('sha256')
-          .update(`${item.fingerprintBase}|${occ}`)
-          .digest('hex')
-          .slice(0, 16)}`;
-
-      if (existingIds.has(String(id))) {
-        continue;
-      }
-
-      const fallbackMatch = remainingExisting.find(
-        (ex) =>
-          !ex.used &&
-          ex.symbol === item.symbol &&
-          ex.side === item.side &&
-          isSameDayOrAdjacent(ex.dateClosed, item.dateClosed) &&
-          Math.abs(ex.qty - item.qty) <= 1e-6 &&
-          Math.abs(ex.entryPrice - item.entryPrice) <= 1e-4 &&
-          Math.abs(ex.exitPrice - item.exitPrice) <= 1e-4 &&
-          Math.abs(ex.netPnL - item.netPnL) <= 0.02
-      );
-
-      if (fallbackMatch) {
-        fallbackMatch.used = true;
-        continue;
-      }
-
-      const { rawOrderId: _raw, fingerprintBase: _fp, ...tradeRecord } = item;
-      uniqueTradesToArchive.push({ id, ...tradeRecord });
-      existingIds.add(String(id));
-    }
+    const uniqueTradesToArchive = deduplicateParsedCsvTrades(parsedTrades, existingArchive);
 
     const archiveRes = this.archiveTrades(uniqueTradesToArchive);
     return {
@@ -1196,9 +1015,9 @@ export const bybitService = {
     const accountMarginMode = String(accountInfo?.marginMode || '').toUpperCase();
     const activeRawPositions = rawList.filter((p) => parseFloat(p.size || '0') > 0);
 
-    // Fetch recent executions per active symbol to get the true opening fill time
+    // Fetch recent executions per active symbol to get the true opening fill time & orderId
     // (Bybit /v5/position/list createdTime reflects when the symbol slot was first ever created, not the current trade)
-    const openTimeByPosition = new Map();
+    const openMetaByPosition = new Map();
     await Promise.all(
       activeRawPositions.map(async (p) => {
         try {
@@ -1209,6 +1028,7 @@ export const bybitService = {
           const fills = (execRes?.list || [])
             .filter((e) => !e.execType || e.execType === 'Trade')
             .map((e) => ({
+              orderId: e.orderId || null,
               side: e.side,
               closedSize: parseFloat(e.closedSize || '0'),
               execTime: parseInt(e.execTime || '0', 10),
@@ -1217,6 +1037,7 @@ export const bybitService = {
 
           const entrySide = p.side?.toLowerCase() === 'buy' ? 'Buy' : 'Sell';
           let currentOpenTime = null;
+          let currentOpenOrderId = null;
           for (const fill of fills) {
             if (fill.closedSize > 0) {
               // Reached a previous position close — stop walking back
@@ -1225,10 +1046,14 @@ export const bybitService = {
             }
             if (fill.side === entrySide) {
               currentOpenTime = fill.execTime;
+              currentOpenOrderId = fill.orderId;
             }
           }
           if (currentOpenTime) {
-            openTimeByPosition.set(`${p.symbol}_${p.positionIdx || 0}`, currentOpenTime);
+            openMetaByPosition.set(`${p.symbol}_${p.positionIdx || 0}`, {
+              openTime: currentOpenTime,
+              openOrderId: currentOpenOrderId,
+            });
           }
         } catch {
           // Non-fatal fallback to position createdTime/updatedTime
@@ -1238,6 +1063,7 @@ export const bybitService = {
 
     return activeRawPositions.map((p) => {
       const posKey = `${p.symbol}_${p.positionIdx || 0}`;
+      const openMeta = openMetaByPosition.get(posKey);
       const isIsolated =
         Number(p.tradeMode) === 1 ||
         p.isIsolated === true ||
@@ -1268,8 +1094,9 @@ export const bybitService = {
         takeProfit: parseFloat(p.takeProfit || '0') || null,
         stopLoss: parseFloat(p.stopLoss || '0') || null,
         liqPrice: parseFloat(p.liqPrice || '0') || null,
+        openOrderId: openMeta?.openOrderId || null,
         createdTime:
-          openTimeByPosition.get(posKey) ||
+          openMeta?.openTime ||
           parseInt(p.createdTime || p.updatedTime || Date.now(), 10),
         updatedTime: parseInt(p.updatedTime || Date.now(), 10),
       };
@@ -1343,6 +1170,8 @@ export const bybitService = {
       this.getOpenOrders({ category, settleCoin }),
     ]);
 
+    await ensureProtectionCacheLoaded();
+    let protChanged = false;
     for (const pos of positions) {
       const key = `${pos.symbol}_${pos.side}`;
       const tpOrder = openOrders.find(
@@ -1362,12 +1191,19 @@ export const bybitService = {
       const resolvedTp = pos.takeProfit ?? tpOrder?.triggerPrice ?? null;
       const resolvedSl = pos.stopLoss ?? slOrder?.triggerPrice ?? null;
       if (resolvedTp || resolvedSl) {
-        liveProtectionCache.set(key, {
-          stopLoss: resolvedSl,
-          takeProfit: resolvedTp,
-          updatedAt: Date.now(),
-        });
+        const prev = liveProtectionCache.get(key);
+        if (!prev || prev.stopLoss !== resolvedSl || prev.takeProfit !== resolvedTp) {
+          liveProtectionCache.set(key, {
+            stopLoss: resolvedSl,
+            takeProfit: resolvedTp,
+            updatedAt: Date.now(),
+          });
+          protChanged = true;
+        }
       }
+    }
+    if (protChanged) {
+      persistProtectionCache();
     }
 
     return { positions, openOrders };

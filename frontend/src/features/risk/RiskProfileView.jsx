@@ -5,12 +5,13 @@ import { Button } from '@/components/ui/Button';
 import { Dropdown } from '@/components/ui/Dropdown';
 import { AlertBanner } from '@/components/feedback/AlertBanner';
 import { KpiStripSkeleton, ChartCardSkeleton } from '@/components/ui/Skeleton';
+import { DailyRiskGuardrailsCard } from './DailyRiskGuardrailsCard';
 import { PERIOD_FILTERS, PERIOD_LABELS } from '@/constants/timeframes';
 import { calculatePerformanceMetrics } from '@/utils/calculations';
 import { formatCurrency, formatPercent, formatNumber, formatRMultiple } from '@/utils/formatters';
 import { AlertTriangle, Clock, Layers, Shield } from 'lucide-react';
 
-export function RiskProfileView({ patterns = [], trades = [], isLoading = false }) {
+export function RiskProfileView({ patterns = [], trades = [], isLoading = false, readOnly = false }) {
   const [selectedStrategyId, setSelectedStrategyId] = useState('ALL');
   const [selectedPeriod, setSelectedPeriod] = useState('ALL');
 
@@ -45,12 +46,13 @@ export function RiskProfileView({ patterns = [], trades = [], isLoading = false 
     }[selectedPeriod];
 
     if (!lookbackDays) return trades;
-    const cutoff = new Date(now.getTime() - lookbackDays * 24 * 60 * 60 * 1000);
-    return trades.filter((t) => {
-      if (!t.dateClosed) return false;
-      const d = new Date(t.dateClosed);
-      return !Number.isNaN(d.getTime()) && d >= cutoff;
-    });
+    const cutoffDate = new Date();
+    cutoffDate.setDate(cutoffDate.getDate() - (lookbackDays - 1));
+    const yyyy = cutoffDate.getFullYear();
+    const mm = String(cutoffDate.getMonth() + 1).padStart(2, '0');
+    const dd = String(cutoffDate.getDate()).padStart(2, '0');
+    const cutoffKey = `${yyyy}-${mm}-${dd}`;
+    return trades.filter((t) => t.dateClosed && t.dateClosed >= cutoffKey);
   }, [trades, selectedPeriod]);
 
   const visiblePatterns = useMemo(() => {
@@ -91,6 +93,8 @@ export function RiskProfileView({ patterns = [], trades = [], isLoading = false 
             options={strategyOptions}
             icon={Layers}
             placeholder="All Strategies"
+            className="min-w-[195px]"
+            listClassName="max-h-[204px]"
           />
           <Dropdown
             label="Period"
@@ -99,9 +103,18 @@ export function RiskProfileView({ patterns = [], trades = [], isLoading = false 
             options={periodOptions}
             icon={Clock}
             placeholder="Select Period"
+            className="min-w-[165px]"
           />
         </div>
       </div>
+
+      {!isLoading && (
+        <DailyRiskGuardrailsCard
+          trades={trades}
+          patternProfiles={patternProfiles}
+          readOnly={readOnly}
+        />
+      )}
 
       {isLoading ? (
         <div className="space-y-6">
@@ -142,6 +155,19 @@ export function RiskProfileView({ patterns = [], trades = [], isLoading = false 
             const isSmallSample = metrics.totalTrades < 10;
             const isNegativeExpectancy = metrics.totalTrades >= 5 && metrics.expectancy < 0;
             const defaultRiskAmount = Number(pattern.defaultRisk) || 100;
+            const strategyDdThreshold = defaultRiskAmount * 5;
+            const isStrategyDdAlert =
+              metrics.totalTrades >= 3 && Math.abs(metrics.maxDrawdown) >= strategyDdThreshold;
+
+            const winProb = metrics.winRate / 100;
+            const payoffRatio =
+              metrics.averageLoss > 0 ? metrics.averageWin / metrics.averageLoss : 0;
+            const rawKelly =
+              payoffRatio > 0 ? winProb - (1 - winProb) / payoffRatio : 0;
+            const halfKellyPct =
+              metrics.totalTrades >= 5 && rawKelly > 0
+                ? Math.min(5, Math.max(0.25, rawKelly * 50))
+                : null;
             const formattedDefaultRisk = `$${defaultRiskAmount.toLocaleString('en-US', {
               minimumFractionDigits: 2,
               maximumFractionDigits: 2,
@@ -208,6 +234,14 @@ export function RiskProfileView({ patterns = [], trades = [], isLoading = false 
                       type="warning"
                       title="Negative Expectancy Alert"
                       message="This pattern currently has negative mathematical expectancy. Consider pausing or reducing position size."
+                    />
+                  )}
+
+                  {isStrategyDdAlert && (
+                    <AlertBanner
+                      type="error"
+                      title="Per-Strategy Drawdown Alert (5R+)"
+                      message={`Max drawdown (${formatCurrency(-Math.abs(metrics.maxDrawdown))}) exceeded 5x default risk (${formatCurrency(-strategyDdThreshold)}).`}
                     />
                   )}
 
@@ -281,8 +315,19 @@ export function RiskProfileView({ patterns = [], trades = [], isLoading = false 
                   </div>
                 </div>
 
-                {/* Entry / Stop Rules Footer */}
-                <div className="rounded-md bg-surface-low border border-border p-3.5 flex flex-col gap-1.5 text-[13px] leading-[19px] text-muted-foreground">
+                {/* Safe Sizing & Entry / Stop Rules Footer */}
+                <div className="rounded-md bg-surface-low border border-border p-3.5 flex flex-col gap-2 text-[13px] leading-[19px] text-muted-foreground">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border text-xs">
+                    <span>
+                      <strong className="text-foreground">Safe Sizing (Half-Kelly):</strong>{' '}
+                      <span className="font-mono font-semibold text-foreground">
+                        {halfKellyPct ? `${halfKellyPct.toFixed(2)}% / trade` : 'Need 5+ trades & edge'}
+                      </span>
+                    </span>
+                    <span className="font-mono text-[11px] text-muted-foreground">
+                      5R DD Limit: {formatCurrency(-strategyDdThreshold)}
+                    </span>
+                  </div>
                   <p>
                     <span className="font-semibold text-foreground">Entry:</span>{' '}
                     {pattern.entryRules || 'Not specified'}

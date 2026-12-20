@@ -126,6 +126,11 @@ export function JournalReportView({
             <span className="text-xs font-semibold px-3 py-1 rounded-full bg-surface-low dark:bg-muted border border-border text-foreground">
               {journal.status}
             </span>
+            {typeof journal.followedPlan === 'boolean' && (
+              <Badge variant={journal.followedPlan ? 'profit' : 'loss'}>
+                {journal.followedPlan ? 'Followed Plan' : 'Broke Plan'}
+              </Badge>
+            )}
           </div>
           <p className="text-xs text-muted-foreground">
             Strategy: <span className="font-semibold text-foreground">{strategyName}</span>
@@ -292,6 +297,18 @@ export function JournalReportView({
           <ReportField label="What Was Best Executed" value={journal.bestExecution} />
           <ReportField label="Next Time Improvement" value={journal.nextTimeImprovement} />
         </div>
+        {Array.isArray(journal.mistakeTags) && journal.mistakeTags.length > 0 && (
+          <div className="space-y-1.5">
+            <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Mistake Tags
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {journal.mistakeTags.map((tag) => (
+                <Badge key={tag} variant="loss">{tag}</Badge>
+              ))}
+            </div>
+          </div>
+        )}
         <ReadOnlyGallery
           title="TP / Post-Trade Chart Screenshots"
           images={journal.tpImages}

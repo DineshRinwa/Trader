@@ -14,10 +14,12 @@ export function StrategiesHubView({
   patterns = [],
   trades = [],
   isLoading = false,
+  readOnly = false,
   onAddPattern,
   onEditPattern,
   onDeletePattern,
   onToggleArchive,
+  onSelectStrategyAnalytics,
 }) {
   const [activeView, setActiveView] = useState(readViewFromUrl);
 
@@ -85,16 +87,19 @@ export function StrategiesHubView({
           patterns={patterns}
           trades={trades}
           isLoading={isLoading}
+          readOnly={readOnly}
           onAddPattern={onAddPattern}
           onEditPattern={onEditPattern}
           onDeletePattern={onDeletePattern}
           onToggleArchive={onToggleArchive}
+          onSelectStrategyAnalytics={onSelectStrategyAnalytics}
         />
       ) : (
         <RiskProfileView
           patterns={patterns.filter((p) => !p.isArchived)}
           trades={trades}
           isLoading={isLoading}
+          readOnly={readOnly}
         />
       )}
     </div>

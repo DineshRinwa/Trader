@@ -7,6 +7,7 @@
   "scripts": {
     "start": "node --no-warnings server.js",
     "dev": "node --no-warnings --watch server.js",
+    "test": "node --test tests/*.test.js",
     "db:generate": "NODE_TLS_REJECT_UNAUTHORIZED=0 drizzle-kit generate",
     "db:migrate": "NODE_TLS_REJECT_UNAUTHORIZED=0 drizzle-kit migrate",
     "db:push": "NODE_TLS_REJECT_UNAUTHORIZED=0 drizzle-kit push"

@@ -10,7 +10,7 @@ export const bybitService = {
    */
   getStatus: async () => {
     try {
-      const res = await fetch(`${API_BASE}/status`);
+      const res = await fetch(`${API_BASE}/status`, { credentials: 'include' });
       if (res.ok) {
         return await res.json();
       }
@@ -26,6 +26,7 @@ export const bybitService = {
   connect: async ({ apiKey, apiSecret, environment = 'demo' }) => {
     const res = await fetch(`${API_BASE}/connect`, {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ apiKey, apiSecret, environment }),
     });
@@ -44,7 +45,7 @@ export const bybitService = {
    * Disconnects Bybit credentials
    */
   disconnect: async () => {
-    const res = await fetch(`${API_BASE}/disconnect`, { method: 'POST' });
+    const res = await fetch(`${API_BASE}/disconnect`, { method: 'POST', credentials: 'include' });
     return res.ok;
   },
 
@@ -53,7 +54,9 @@ export const bybitService = {
    */
   getTradesForDate: async (dateString, category = 'linear') => {
     try {
-      const res = await fetch(`${API_BASE}/trades/${dateString}?category=${category}`);
+      const res = await fetch(`${API_BASE}/trades/${dateString}?category=${category}`, {
+        credentials: 'include',
+      });
       if (res.ok) {
         const json = await res.json();
         return json.data || [];
@@ -70,6 +73,7 @@ export const bybitService = {
   syncTrades: async (params = {}) => {
     const res = await fetch(`${API_BASE}/sync`, {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(params),
     });
@@ -87,6 +91,7 @@ export const bybitService = {
   syncArchive: async (lookbackDays = 60, category = 'linear') => {
     const res = await fetch(`${API_BASE}/archive/sync`, {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ lookbackDays, category }),
     });
@@ -101,7 +106,7 @@ export const bybitService = {
    * Retrieves all lifetime permanently archived trades and summary
    */
   getAllArchived: async () => {
-    const res = await fetch(`${API_BASE}/archive/all`);
+    const res = await fetch(`${API_BASE}/archive/all`, { credentials: 'include' });
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
       throw new Error(json.error?.message || 'Failed to fetch archived trades');
@@ -115,6 +120,7 @@ export const bybitService = {
   backupToGoogleDrive: async (folderId) => {
     const res = await fetch(`${API_BASE}/archive/backup-drive`, {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ folderId }),
     });
@@ -131,6 +137,7 @@ export const bybitService = {
   importCsv: async (csvContent) => {
     const res = await fetch(`${API_BASE}/archive/import-csv`, {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ csvContent }),
     });
@@ -146,7 +153,7 @@ export const bybitService = {
    */
   getLiveOrdersAndPositions: async (category = 'linear') => {
     try {
-      const res = await fetch(`${API_BASE}/live?category=${category}`);
+      const res = await fetch(`${API_BASE}/live?category=${category}`, { credentials: 'include' });
       if (res.ok) {
         return await res.json();
       }

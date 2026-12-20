@@ -3,6 +3,8 @@ import patternRoutes from './patternRoutes.js';
 import tradeRoutes from './tradeRoutes.js';
 import driveRoutes from './driveRoutes.js';
 import authRoutes from './authRoutes.js';
+import accessPassRoutes from './accessPassRoutes.js';
+import riskGuardrailRoutes from './riskGuardrailRoutes.js';
 import bybitRoutes from './bybitRoutes.js';
 import tradeJournalRoutes from './tradeJournalRoutes.js';
 import dayContextRoutes from './dayContextRoutes.js';
@@ -16,6 +18,8 @@ router.use('/trade-journals', tradeJournalRoutes);
 router.use('/day-context', dayContextRoutes);
 router.use('/drive', driveRoutes);
 router.use('/auth', authRoutes);
+router.use('/access-passes', accessPassRoutes);
+router.use('/risk-guardrails', riskGuardrailRoutes);
 router.use('/bybit', bybitRoutes);
 
 /**

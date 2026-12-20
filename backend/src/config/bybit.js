@@ -1,10 +1,23 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { appSettingsService } from '../services/appSettingsService.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const CONFIG_FILE = path.resolve(__dirname, '../../.bybit_config.json');
+let cachedUiConfig = null;
+
+export async function initBybitConfig() {
+  const dbConfig = await appSettingsService.get('bybit_config');
+  if (dbConfig?.apiKey && dbConfig?.apiSecret) {
+    cachedUiConfig = {
+      apiKey: String(dbConfig.apiKey).trim(),
+      apiSecret: String(dbConfig.apiSecret).trim(),
+      environment: String(dbConfig.environment || 'demo').toLowerCase().trim(),
+    };
+  }
+}
 
 export const BYBIT_ENVIRONMENTS = {
   DEMO: {
@@ -25,10 +38,40 @@ export const BYBIT_ENVIRONMENTS = {
 };
 
 /**
- * Loads stored Bybit configuration from environment variables (.env) or fallback config file
+ * Loads stored Bybit configuration (UI-saved override first, then .env fallback)
  */
 export function loadBybitConfig() {
-  // 1. Primary Source: Environment variables from .env
+  if (cachedUiConfig?.apiKey && cachedUiConfig?.apiSecret) {
+    return {
+      ...cachedUiConfig,
+      isConfigured: true,
+      source: 'ui',
+    };
+  }
+
+  // 1. UI-saved config file (overrides .env when user rotates keys in Profile)
+  try {
+    if (fs.existsSync(CONFIG_FILE)) {
+      const data = fs.readFileSync(CONFIG_FILE, 'utf8');
+      const parsed = JSON.parse(data);
+      if (parsed.apiKey && parsed.apiSecret) {
+        cachedUiConfig = {
+          apiKey: parsed.apiKey.trim(),
+          apiSecret: parsed.apiSecret.trim(),
+          environment: (parsed.environment || 'demo').toLowerCase().trim(),
+        };
+        return {
+          ...cachedUiConfig,
+          isConfigured: true,
+          source: 'file',
+        };
+      }
+    }
+  } catch (err) {
+    console.warn('[BybitConfig] Error reading config file:', err.message);
+  }
+
+  // 2. Environment variables fallback from .env / Render
   if (process.env.BYBIT_API_KEY && process.env.BYBIT_API_SECRET) {
     return {
       apiKey: process.env.BYBIT_API_KEY.trim(),
@@ -37,25 +80,6 @@ export function loadBybitConfig() {
       isConfigured: true,
       source: 'env',
     };
-  }
-
-  // 2. Fallback config file if present
-  try {
-    if (fs.existsSync(CONFIG_FILE)) {
-      const data = fs.readFileSync(CONFIG_FILE, 'utf8');
-      const parsed = JSON.parse(data);
-      if (parsed.apiKey && parsed.apiSecret) {
-        return {
-          apiKey: parsed.apiKey.trim(),
-          apiSecret: parsed.apiSecret.trim(),
-          environment: (parsed.environment || 'demo').toLowerCase().trim(),
-          isConfigured: true,
-          source: 'file',
-        };
-      }
-    }
-  } catch (err) {
-    console.warn('[BybitConfig] Error reading config file:', err.message);
   }
 
   return {
@@ -77,7 +101,17 @@ export function saveBybitConfig({ apiKey, apiSecret, environment = 'demo' }) {
     updatedAt: new Date().toISOString(),
   };
 
-  fs.writeFileSync(CONFIG_FILE, JSON.stringify(config, null, 2), 'utf8');
+  cachedUiConfig = {
+    apiKey: config.apiKey,
+    apiSecret: config.apiSecret,
+    environment: config.environment,
+  };
+  try {
+    fs.writeFileSync(CONFIG_FILE, JSON.stringify(config, null, 2), 'utf8');
+  } catch (err) {
+    console.warn('[BybitConfig] Could not write config file:', err.message);
+  }
+  appSettingsService.set('bybit_config', config).catch(() => {});
   return { ...config, isConfigured: true };
 }
 
@@ -85,6 +119,7 @@ export function saveBybitConfig({ apiKey, apiSecret, environment = 'demo' }) {
  * Removes stored Bybit credentials
  */
 export function clearBybitConfig() {
+  cachedUiConfig = null;
   try {
     if (fs.existsSync(CONFIG_FILE)) {
       fs.unlinkSync(CONFIG_FILE);
@@ -92,6 +127,7 @@ export function clearBybitConfig() {
   } catch (err) {
     console.warn('[BybitConfig] Error removing config file:', err.message);
   }
+  appSettingsService.remove('bybit_config').catch(() => {});
 }
 
 /**

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { patternController } from '../controllers/patternController.js';
 import { validate } from '../middlewares/validate.js';
+import { requireAuth, requireAdmin } from '../middlewares/authMiddleware.js';
 import { z } from 'zod';
 
 const router = Router();
@@ -16,15 +17,16 @@ const patternSchema = z.object({
   stopLossRule: z.string().optional(),
   targetRule: z.string().optional(),
   idealMarket: z.string().optional(),
+  playbookUrl: z.string().optional().nullable(),
   notes: z.string().optional(),
 });
 
-router.get('/', patternController.getAll);
-router.get('/:id', patternController.getById);
-router.post('/', validate(patternSchema), patternController.create);
-router.put('/:id', validate(patternSchema.partial()), patternController.update);
-router.patch('/:id/archive', patternController.archive);
-router.delete('/:id', patternController.delete);
+router.get('/', requireAuth, patternController.getAll);
+router.get('/:id', requireAuth, patternController.getById);
+router.post('/', requireAdmin, validate(patternSchema), patternController.create);
+router.put('/:id', requireAdmin, validate(patternSchema.partial()), patternController.update);
+router.patch('/:id/archive', requireAdmin, patternController.archive);
+router.delete('/:id', requireAdmin, patternController.delete);
 
 export default router;
 

@@ -14,6 +14,7 @@ export const patterns = pgTable('patterns', {
   stopLossRule: text('stop_loss_rule'),
   targetRule: text('target_rule'),
   idealMarket: text('ideal_market'),
+  playbookUrl: text('playbook_url'),
   notes: text('notes'),
   isArchived: boolean('is_archived').default(false).notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),

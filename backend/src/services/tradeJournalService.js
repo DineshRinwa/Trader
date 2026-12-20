@@ -1,4 +1,4 @@
-import { eq, and, or, desc } from 'drizzle-orm';
+import { eq, and, or, desc, sql } from 'drizzle-orm';
 import { db } from '../config/db.js';
 import { tradeJournals } from '../db/schema/tradeJournals.js';
 import { trades } from '../db/schema/trades.js';
@@ -29,6 +29,8 @@ const ALLOWED_FIELDS = [
   'liqHit',
   'postPsychology',
   'mistakes',
+  'mistakeTags',
+  'followedPlan',
   'bestExecution',
   'nextTimeImprovement',
   'preImages',
@@ -56,6 +58,12 @@ function buildJournalPatch(payload = {}) {
     if (payload[key] !== undefined) {
       if (key === 'preImages' || key === 'slImages' || key === 'tpImages') {
         patch[key] = sanitizeImageArray(payload[key]);
+      } else if (key === 'mistakeTags') {
+        patch[key] = Array.isArray(payload[key])
+          ? payload[key].map((v) => String(v || '').trim()).filter(Boolean)
+          : [];
+      } else if (key === 'followedPlan') {
+        patch[key] = typeof payload[key] === 'boolean' ? payload[key] : null;
       } else if (key === 'patternId' || key === 'tradeId') {
         patch[key] = payload[key] || null;
       } else {
@@ -100,8 +108,24 @@ async function syncPatternToTrades(record) {
   }
 }
 
+let columnsEnsured = false;
+async function ensureJournalColumns() {
+  if (columnsEnsured) return;
+  try {
+    await db.execute(sql`
+      ALTER TABLE "trade_journals"
+      ADD COLUMN IF NOT EXISTS "followed_plan" boolean,
+      ADD COLUMN IF NOT EXISTS "mistake_tags" jsonb DEFAULT '[]'::jsonb NOT NULL;
+    `);
+    columnsEnsured = true;
+  } catch {
+    // Non-fatal if offline
+  }
+}
+
 export const tradeJournalService = {
   async getAll({ status, symbol, patternId } = {}) {
+    await ensureJournalColumns();
     const conditions = [];
     if (status && status !== 'ALL') {
       conditions.push(eq(tradeJournals.status, status));
@@ -139,6 +163,7 @@ export const tradeJournalService = {
   },
 
   async upsertByOrderKey(orderKey, payload = {}) {
+    await ensureJournalColumns();
     const existing = await this.getByOrderKey(orderKey);
     const patch = buildJournalPatch(payload);
 

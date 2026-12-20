@@ -10,17 +10,22 @@ import {
   Sun,
   Moon,
   User,
+  Power,
 } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
+import { useAuth } from '@/context/AuthContext';
+import { useToast } from '@/context/ToastContext';
+import { Modal } from '@/components/ui/Modal';
+import { Button } from '@/components/ui/Button';
 import { bybitService } from '@/services/bybitService';
 import { formatUsdt } from '@/utils/formatters';
 
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'analytics', label: 'Analytics', icon: BarChart3 },
   { id: 'calendar', label: 'Calendar', icon: Calendar },
   { id: 'journal', label: 'Journal', icon: BookOpen },
   { id: 'notes-macro', label: 'Notes & Macro', icon: StickyNote },
-  { id: 'analytics', label: 'Analytics', icon: BarChart3 },
   { id: 'patterns', label: 'Setups & Risk', icon: Layers },
 ];
 
@@ -30,7 +35,11 @@ export function TopHeader({
   lastSyncAt = null,
 }) {
   const { isDark, toggleTheme } = useTheme();
+  const { isAdmin, logout } = useAuth();
+  const toast = useToast();
   const [bybitStatus, setBybitStatus] = useState({ connected: false, checking: true });
+  const [logoutModalOpen, setLogoutModalOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const statusInFlightRef = useRef(false);
 
   const fetchBybitStatus = useCallback(async () => {
@@ -141,20 +150,33 @@ export function TopHeader({
             )}
           </button>
 
-          {/* Profile Button */}
+          {/* Profile Button (Owner Only) */}
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('profile')}
+              aria-label="Profile & Integrations"
+              aria-current={activeTab === 'profile' ? 'page' : undefined}
+              title="Profile & Integrations"
+              className={`inline-flex items-center justify-center w-10 h-10 rounded-full border transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                activeTab === 'profile'
+                  ? 'bg-primary text-primary-foreground border-primary'
+                  : 'bg-card text-foreground border-border hover:bg-muted'
+              }`}
+            >
+              <User className="w-[18px] h-[18px]" aria-hidden="true" />
+            </button>
+          )}
+
+          {/* Lock / Logout Button */}
           <button
             type="button"
-            onClick={() => setActiveTab('profile')}
-            aria-label="Profile & Integrations"
-            aria-current={activeTab === 'profile' ? 'page' : undefined}
-            title="Profile & Integrations"
-            className={`inline-flex items-center justify-center w-10 h-10 rounded-full border transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-              activeTab === 'profile'
-                ? 'bg-primary text-primary-foreground border-primary'
-                : 'bg-card text-foreground border-border hover:bg-muted'
-            }`}
+            onClick={() => setLogoutModalOpen(true)}
+            aria-label="Lock session"
+            title="Lock / Sign Out"
+            className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-card text-foreground border border-border hover:bg-muted transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <User className="w-[18px] h-[18px]" aria-hidden="true" />
+            <Power className="w-[18px] h-[18px]" aria-hidden="true" />
           </button>
         </div>
       </header>
@@ -183,6 +205,49 @@ export function TopHeader({
           );
         })}
       </nav>
+
+      <Modal
+        isOpen={logoutModalOpen}
+        onClose={() => !loggingOut && setLogoutModalOpen(false)}
+        title="Confirm Sign Out"
+        maxWidth="max-w-sm"
+      >
+        <div className="space-y-4 font-sans">
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            Are you sure you want to sign out of Nag Funds Trading Journal?
+          </p>
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={loggingOut}
+              onClick={() => setLogoutModalOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              icon={Power}
+              isLoading={loggingOut}
+              onClick={async () => {
+                setLoggingOut(true);
+                try {
+                  await logout();
+                  toast.info('Session locked.');
+                } finally {
+                  setLoggingOut(false);
+                  setLogoutModalOpen(false);
+                }
+              }}
+            >
+              Sign Out
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </>
   );
 }

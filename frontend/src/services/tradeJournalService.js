@@ -23,4 +23,8 @@ export const tradeJournalService = {
   create: async (payload) => {
     return apiClient.post('trade-journals', payload);
   },
+
+  remove: async (id) => {
+    return apiClient.delete('trade-journals', id);
+  },
 };

@@ -1,28 +1,46 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
 import { FilterProvider, useFilters } from '@/context/FilterContext';
 import { ThemeProvider } from '@/context/ThemeContext';
 import { ToastProvider, useToast } from '@/context/ToastContext';
+import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { GlobalDataProvider, useGlobalData } from '@/context/GlobalDataContext';
+import { LoginGate } from '@/features/auth/LoginGate';
 import { GlobalErrorBoundary } from '@/components/feedback/GlobalErrorBoundary';
 import { ServerFailureView } from '@/components/feedback/ServerFailureView';
 import { TopHeader } from '@/components/layout/TopHeader';
 import { Dropdown } from '@/components/ui/Dropdown';
+import { ChartCardSkeleton } from '@/components/ui/Skeleton';
 import { PERIOD_FILTERS, PERIOD_LABELS } from '@/constants/timeframes';
 import { WinRateCurveCard } from '@/features/dashboard/WinRateCurveCard';
 import { CalendarView } from '@/features/calendar/CalendarView';
-import { AnalyticsView } from '@/features/analytics/AnalyticsView';
 import { LiveOrdersCard } from '@/features/dashboard/LiveOrdersCard';
 import { KpiOverview } from '@/features/dashboard/KpiOverview';
-import { StrategiesHubView } from '@/features/patterns/StrategiesHubView';
-import { ProfileView } from '@/features/profile/ProfileView';
-import { NotesMacroView } from '@/features/notes/NotesMacroView';
-import { DayDetailView } from '@/features/day/DayDetailView';
-import { TradeJournalView } from '@/features/journal/TradeJournalView';
 import { PatternFormModal } from '@/features/patterns/PatternFormModal';
+
+const AnalyticsView = lazy(() =>
+  import('@/features/analytics/AnalyticsView').then((m) => ({ default: m.AnalyticsView }))
+);
+const StrategiesHubView = lazy(() =>
+  import('@/features/patterns/StrategiesHubView').then((m) => ({ default: m.StrategiesHubView }))
+);
+const ProfileView = lazy(() =>
+  import('@/features/profile/ProfileView').then((m) => ({ default: m.ProfileView }))
+);
+const NotesMacroView = lazy(() =>
+  import('@/features/notes/NotesMacroView').then((m) => ({ default: m.NotesMacroView }))
+);
+const DayDetailView = lazy(() =>
+  import('@/features/day/DayDetailView').then((m) => ({ default: m.DayDetailView }))
+);
+const TradeJournalView = lazy(() =>
+  import('@/features/journal/TradeJournalView').then((m) => ({ default: m.TradeJournalView }))
+);
 import { Button } from '@/components/ui/Button';
 import { patternService } from '@/services/patternService';
 import { tradeService } from '@/services/tradeService';
 import { bybitService } from '@/services/bybitService';
+import { riskGuardrailsService } from '@/services/riskGuardrailsService';
+import { evaluateGuardrailStatus } from '@/features/risk/DailyRiskGuardrailsCard';
 import { calculatePerformanceMetrics } from '@/utils/calculations';
 import { useDisclosure } from '@/hooks/useDisclosure';
 import { WifiOff, RefreshCw, Layers, Clock, Download } from 'lucide-react';
@@ -43,6 +61,7 @@ function MainAppLayout() {
       : new Date().toISOString().split('T')[0];
   });
   const toast = useToast();
+  const { isAdmin } = useAuth();
   const [isLoading, setIsLoading] = useState(true);
   const [patternToEdit, setPatternToEdit] = useState(null);
   const [selectedJournalOrder, setSelectedJournalOrder] = useState(null);
@@ -53,6 +72,8 @@ function MainAppLayout() {
   const [lastSyncAt, setLastSyncAt] = useState(null);
   const tradesSignatureRef = useRef('');
   const refreshInFlightRef = useRef(false);
+  const [riskRules, setRiskRules] = useState(null);
+  const lastGuardrailToastRef = useRef('');
 
   const patternModal = useDisclosure();
 
@@ -74,11 +95,47 @@ function MainAppLayout() {
       window.history.replaceState({}, document.title, window.location.pathname);
     }
 
-    // Check Drive status
-    driveService.getStatus().then((st) => {
-      setDriveStatus({ connected: Boolean(st.connected), checking: false, folderId: st.folderId });
-    });
+    // Check Drive status (Owner only)
+    if (isAdmin) {
+      driveService.getStatus().then((st) => {
+        setDriveStatus({ connected: Boolean(st.connected), checking: false, folderId: st.folderId });
+      });
+    } else {
+      setDriveStatus({ connected: false, checking: false, folderId: null });
+    }
+  }, [isAdmin]);
+
+  useEffect(() => {
+    riskGuardrailsService
+      .get()
+      .then((rules) => {
+        if (rules) setRiskRules(rules);
+      })
+      .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!riskRules || !riskRules.enabled || trades.length === 0) return;
+    const status = evaluateGuardrailStatus(trades, [], riskRules);
+    const dailyBreaches = status.breaches.filter((b) => !b.startsWith('Strategy drawdown'));
+    if (dailyBreaches.length > 0) {
+      const sig = `${status.todayKey}:${dailyBreaches.join('|')}`;
+      if (lastGuardrailToastRef.current !== sig) {
+        lastGuardrailToastRef.current = sig;
+        toast.error({
+          title: 'Daily Risk Guardrail Breached',
+          message: dailyBreaches[0],
+          duration: 8000,
+        });
+      }
+    }
+  }, [trades, riskRules, toast]);
+
+  useEffect(() => {
+    if (!isAdmin && activeTab === 'profile') {
+      setActiveTab('dashboard');
+    }
+  }, [isAdmin, activeTab]);
 
   // Sync activeTab & selectedDayDate with URL query params for refresh and Back/Forward
   useEffect(() => {
@@ -146,6 +203,7 @@ function MainAppLayout() {
         rMultiple: t.rMultiple ?? null,
         netPnL: Number(t.netPnL) || 0,
         roi: t.roi || 0,
+        openTime: t.openTime || null,
         closedTime: t.closedTime || t.updatedTime || null,
         createdAt: t.createdAt || null,
         source: t.source || 'bybit_archive',
@@ -204,6 +262,7 @@ function MainAppLayout() {
         rMultiple: t.rMultiple ?? null,
         netPnL: Number(t.netPnL) || 0,
         roi: t.roi || 0,
+        openTime: t.openTime || null,
         closedTime: t.closedTime || t.updatedTime || null,
         createdAt: t.createdAt || null,
         source: t.source || 'bybit_archive',
@@ -236,8 +295,9 @@ function MainAppLayout() {
     }
   }, []);
 
-  // Manual or initial exchange trade sync
+  // Manual or initial exchange trade sync (Owner only)
   const runAutoExchangeSync = useCallback(async () => {
+    if (!isAdmin) return;
     try {
       setIsAutoSyncing(true);
       const status = await bybitService.getStatus();
@@ -253,7 +313,7 @@ function MainAppLayout() {
     } finally {
       setIsAutoSyncing(false);
     }
-  }, [refreshTradesSilently]);
+  }, [isAdmin, refreshTradesSilently]);
 
   useEffect(() => {
     loadData().then(() => {
@@ -544,6 +604,8 @@ function MainAppLayout() {
                     options={strategyOptions}
                     icon={Layers}
                     placeholder="All Strategies"
+                    className="min-w-[195px]"
+                    listClassName="max-h-[204px]"
                   />
                   <Dropdown
                     label="Period"
@@ -552,6 +614,7 @@ function MainAppLayout() {
                     options={timeframeOptions}
                     icon={Clock}
                     placeholder="Select Period"
+                    className="min-w-[165px]"
                   />
                   <Button variant="secondary" size="md" icon={Download} onClick={handleExportCsv}>
                     Export CSV
@@ -586,18 +649,20 @@ function MainAppLayout() {
 
           {/* 2. DAY DETAIL & MULTI-TIMEFRAME VIEW */}
           {activeTab === 'day-detail' && (
-            <DayDetailView
-              dateString={selectedDayDate}
-              trades={trades}
-              patterns={patterns}
-              onBack={() => setActiveTab('calendar')}
-              onOpenTradeJournal={handleOpenJournalForTrade}
-              onOpenJournalTab={() => setActiveTab('journal')}
-              onOpenNotesMacro={(dateStr) => {
-                setNotesFilterDate(dateStr);
-                setActiveTab('notes-macro');
-              }}
-            />
+            <Suspense fallback={<ChartCardSkeleton />}>
+              <DayDetailView
+                dateString={selectedDayDate}
+                trades={trades}
+                patterns={patterns}
+                onBack={() => setActiveTab('calendar')}
+                onOpenTradeJournal={handleOpenJournalForTrade}
+                onOpenJournalTab={() => setActiveTab('journal')}
+                onOpenNotesMacro={(dateStr) => {
+                  setNotesFilterDate(dateStr);
+                  setActiveTab('notes-macro');
+                }}
+              />
+            </Suspense>
           )}
 
           {/* 3. CALENDAR TAB */}
@@ -617,6 +682,8 @@ function MainAppLayout() {
                       options={strategyOptions}
                       icon={Layers}
                       placeholder="All Strategies"
+                      className="min-w-[195px]"
+                      listClassName="max-h-[204px]"
                     />
                     <Dropdown
                       label="Period"
@@ -625,6 +692,7 @@ function MainAppLayout() {
                       options={timeframeOptions}
                       icon={Clock}
                       placeholder="Select Period"
+                      className="min-w-[165px]"
                     />
                   </>
                 }
@@ -634,59 +702,98 @@ function MainAppLayout() {
 
           {/* 3B. FULL TRADE JOURNAL TAB */}
           {activeTab === 'journal' && (
-            <TradeJournalView
-              patterns={patterns}
-              trades={trades}
-              initialOrder={selectedJournalOrder}
-              initialTradeTarget={selectedJournalTrade}
-              onJournalSaved={refreshTradesSilently}
-            />
+            <Suspense fallback={<ChartCardSkeleton />}>
+              <TradeJournalView
+                patterns={patterns}
+                trades={trades}
+                initialOrder={selectedJournalOrder}
+                initialTradeTarget={selectedJournalTrade}
+                onJournalSaved={refreshTradesSilently}
+                readOnly={!isAdmin}
+              />
+            </Suspense>
           )}
 
           {/* 3C. NOTES & MACRO TAB */}
           {activeTab === 'notes-macro' && (
-            <NotesMacroView
-              trades={trades}
-              patterns={patterns}
-              initialDate={notesFilterDate}
-              onClearInitialDate={() => setNotesFilterDate(null)}
-            />
+            <Suspense fallback={<ChartCardSkeleton />}>
+              <NotesMacroView
+                trades={trades}
+                patterns={patterns}
+                initialDate={notesFilterDate}
+                onClearInitialDate={() => setNotesFilterDate(null)}
+                readOnly={!isAdmin}
+              />
+            </Suspense>
           )}
 
           {/* 4. ANALYTICS TAB */}
           {activeTab === 'analytics' && (
             <div className="animate-fade-in font-sans">
-              <AnalyticsView
-                trades={filteredTrades}
-                patterns={patterns}
-                isLoading={isLoading}
-                onArchiveUpdated={loadData}
-              />
+              <Suspense fallback={<ChartCardSkeleton />}>
+                <AnalyticsView
+                  trades={filteredTrades}
+                  patterns={patterns}
+                  isLoading={isLoading}
+                  headerExtra={
+                    <>
+                      <Dropdown
+                        label="Strategy"
+                        value={selectedPatternId}
+                        onChange={setSelectedPatternId}
+                        options={strategyOptions}
+                        icon={Layers}
+                        placeholder="All Strategies"
+                        className="min-w-[195px]"
+                        listClassName="max-h-[204px]"
+                      />
+                      <Dropdown
+                        label="Period"
+                        value={selectedPeriod}
+                        onChange={setSelectedPeriod}
+                        options={timeframeOptions}
+                        icon={Clock}
+                        placeholder="Select Period"
+                        className="min-w-[165px]"
+                      />
+                    </>
+                  }
+                />
+              </Suspense>
             </div>
           )}
 
           {/* 5. PATTERNS & RISK HUB TAB */}
           {(activeTab === 'patterns' || activeTab === 'risk') && (
-            <StrategiesHubView
-              patterns={patterns}
-              trades={trades}
-              isLoading={isLoading}
-              onAddPattern={handleOpenAddPattern}
-              onEditPattern={handleOpenEditPattern}
-              onDeletePattern={handleDeletePattern}
-              onToggleArchive={handleToggleArchive}
-            />
+            <Suspense fallback={<ChartCardSkeleton />}>
+              <StrategiesHubView
+                patterns={patterns}
+                trades={trades}
+                isLoading={isLoading}
+                readOnly={!isAdmin}
+                onAddPattern={handleOpenAddPattern}
+                onEditPattern={handleOpenEditPattern}
+                onDeletePattern={handleDeletePattern}
+                onToggleArchive={handleToggleArchive}
+                onSelectStrategyAnalytics={(patternId) => {
+                  setSelectedPatternId(patternId);
+                  setActiveTab('analytics');
+                }}
+              />
+            </Suspense>
           )}
 
-          {/* 7. PROFILE TAB */}
-          {activeTab === 'profile' && (
-            <ProfileView
-              driveStatus={driveStatus}
-              onDriveStatusChange={setDriveStatus}
-              tradesCount={trades.length}
-              patternsCount={patterns.length}
-              onArchiveUpdated={loadData}
-            />
+          {/* 7. PROFILE TAB (Owner Only) */}
+          {activeTab === 'profile' && isAdmin && (
+            <Suspense fallback={<ChartCardSkeleton />}>
+              <ProfileView
+                driveStatus={driveStatus}
+                onDriveStatusChange={setDriveStatus}
+                tradesCount={trades.length}
+                patternsCount={patterns.length}
+                onArchiveUpdated={loadData}
+              />
+            </Suspense>
           )}
         </main>
       </div>
@@ -706,18 +813,43 @@ function MainAppLayout() {
   );
 }
 
+function AuthGate() {
+  const { status } = useAuth();
+
+  if (status === 'checking') {
+    return (
+      <div className="min-h-screen w-full bg-background text-foreground font-sans flex items-center justify-center p-4">
+        <div className="rounded-xl bg-card border border-border shadow-card px-6 py-5 flex items-center gap-3 text-sm text-muted-foreground">
+          <RefreshCw className="w-4 h-4 animate-spin text-foreground" aria-hidden="true" />
+          <span>Checking session...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (status === 'unauthenticated') {
+    return <LoginGate />;
+  }
+
+  return (
+    <GlobalDataProvider>
+      <FilterProvider>
+        <MainAppLayout />
+      </FilterProvider>
+    </GlobalDataProvider>
+  );
+}
+
 export default function App() {
   return (
     <GlobalErrorBoundary>
-      <GlobalDataProvider>
-        <ThemeProvider>
-          <ToastProvider>
-            <FilterProvider>
-              <MainAppLayout />
-            </FilterProvider>
-          </ToastProvider>
-        </ThemeProvider>
-      </GlobalDataProvider>
+      <ThemeProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <AuthGate />
+          </AuthProvider>
+        </ToastProvider>
+      </ThemeProvider>
     </GlobalErrorBoundary>
   );
 }

@@ -1,5 +1,4 @@
-import React, { useState, useEffect } from 'react';
-import { bybitService } from '@/services/bybitService';
+import React, { useMemo } from 'react';
 import { formatCurrency } from '@/utils/formatters';
 import { calculatePerformanceMetrics } from '@/utils/calculations';
 import { KpiStripSkeleton } from '@/components/ui/Skeleton';
@@ -10,59 +9,54 @@ import {
   Percent,
 } from 'lucide-react';
 
-export function PermanentArchiveCard() {
-  const [stats, setStats] = useState(null);
-  const [metrics, setMetrics] = useState(null);
-  const [extremes, setExtremes] = useState({ bestWin: 0, maxLoss: 0 });
-  const [loading, setLoading] = useState(true);
-
-  const fetchStats = async () => {
-    try {
-      const res = await bybitService.getAllArchived();
-      if (res && res.summary) {
-        setStats(res.summary);
-      }
-      if (res && Array.isArray(res.data)) {
-        setMetrics(calculatePerformanceMetrics(res.data));
-        let bestWin = 0;
-        let maxLoss = 0;
-        for (const t of res.data) {
-          const pnl = Number(t.netPnL) || 0;
-          if (pnl > bestWin) bestWin = pnl;
-          if (pnl < maxLoss) maxLoss = pnl;
-        }
-        setExtremes({ bestWin, maxLoss });
-      }
-    } catch (err) {
-      console.warn('[PermanentArchiveCard] Failed to load archive summary:', err);
-    } finally {
-      setLoading(false);
+export function PermanentArchiveCard({ trades = [], isLoading = false, headerExtra = null }) {
+  const { stats, metrics, extremes } = useMemo(() => {
+    const computed = calculatePerformanceMetrics(trades);
+    let bestWin = 0;
+    let maxLoss = 0;
+    for (const t of trades) {
+      const pnl = Number(t.netPnL) || 0;
+      if (pnl > bestWin) bestWin = pnl;
+      if (pnl < maxLoss) maxLoss = pnl;
     }
-  };
+    return {
+      metrics: computed,
+      extremes: { bestWin, maxLoss },
+      stats: {
+        totalTrades: computed.totalTrades,
+        wins: computed.winningTrades,
+        losses: computed.losingTrades,
+        winRate: Number(computed.winRate.toFixed(1)),
+        totalPnL: computed.netPnL,
+      },
+    };
+  }, [trades]);
 
-  useEffect(() => {
-    fetchStats();
-  }, []);
-
-  const totalPnL = stats?.totalPnL || 0;
+  const totalPnL = stats.totalPnL || 0;
   const isProfitable = totalPnL >= 0;
 
   return (
     <div className="space-y-6 font-sans">
       {/* Page Header */}
-      <section className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+      <section className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h1 className="text-[28px] md:text-[40px] leading-[34px] md:leading-[46px] font-bold tracking-[-0.025em] text-foreground">
             Performance Analytics
           </h1>
           <p className="text-[13px] leading-[19px] text-muted-foreground tabular-nums">
-            {loading ? 'Loading archived trades...' : `${stats?.totalTrades ?? 0} archived trades · ${stats?.winRate ?? 0}% win rate`}
+            {isLoading ? 'Loading trades...' : `${stats.totalTrades} trades · ${stats.winRate}% win rate`}
           </p>
         </div>
+
+        {headerExtra && (
+          <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
+            {headerExtra}
+          </div>
+        )}
       </section>
 
       {/* 4-Column KPI Strip */}
-      {loading ? (
+      {isLoading ? (
         <KpiStripSkeleton count={4} />
       ) : (
         <section aria-label="Lifetime performance metrics" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">

@@ -12,7 +12,7 @@ export const driveService = {
    */
   getStatus: async () => {
     try {
-      const res = await fetch(`${API_BASE}/auth/google/status`);
+      const res = await fetch(`${API_BASE}/auth/google/status`, { credentials: 'include' });
       if (res.ok) {
         const json = await res.json();
         return json;
@@ -27,7 +27,7 @@ export const driveService = {
    * Retrieves Google OAuth consent URL for user sign-in
    */
   getAuthUrl: async () => {
-    const res = await fetch(`${API_BASE}/auth/google/url`);
+    const res = await fetch(`${API_BASE}/auth/google/url`, { credentials: 'include' });
     if (!res.ok) throw new Error('Failed to retrieve Google Auth URL');
     const json = await res.json();
     return json.url;
@@ -37,7 +37,7 @@ export const driveService = {
    * Disconnects Google Drive
    */
   disconnect: async () => {
-    const res = await fetch(`${API_BASE}/auth/google/disconnect`, { method: 'POST' });
+    const res = await fetch(`${API_BASE}/auth/google/disconnect`, { method: 'POST', credentials: 'include' });
     return res.ok;
   },
 
@@ -56,6 +56,7 @@ export const driveService = {
 
     const res = await fetch(`${API_BASE}/drive/upload`, {
       method: 'POST',
+      credentials: 'include',
       body: formData,
     });
 
@@ -77,7 +78,7 @@ export const driveService = {
       const url = sessionName
         ? `${API_BASE}/drive/date/${dateString}?sessionName=${encodeURIComponent(sessionName)}`
         : `${API_BASE}/drive/date/${dateString}`;
-      const res = await fetch(url);
+      const res = await fetch(url, { credentials: 'include' });
       if (res.ok) {
         const json = await res.json();
         const files = json.data || [];
@@ -99,6 +100,7 @@ export const driveService = {
     if (!fileId) return false;
     const res = await fetch(`${API_BASE}/drive/${encodeURIComponent(fileId)}`, {
       method: 'DELETE',
+      credentials: 'include',
     });
     return res.ok;
   },

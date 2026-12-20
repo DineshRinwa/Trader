@@ -44,6 +44,7 @@ export function PatternFormModal({
         stopLossRule: patternToEdit.stopLossRule || '',
         targetRule: patternToEdit.targetRule || '',
         idealMarket: patternToEdit.idealMarket || '',
+        playbookUrl: patternToEdit.playbookUrl || '',
         notes: patternToEdit.notes || '',
       });
     } else {
@@ -58,6 +59,7 @@ export function PatternFormModal({
         stopLossRule: '',
         targetRule: '',
         idealMarket: '',
+        playbookUrl: '',
         notes: '',
       });
     }
@@ -170,6 +172,14 @@ export function PatternFormModal({
           placeholder="e.g. Higher timeframe trend alignment, high volume sessions"
           value={formData.idealMarket}
           onChange={(e) => setFormData({ ...formData, idealMarket: e.target.value })}
+        />
+
+        <Input
+          label="Playbook Example Chart URL (Optional)"
+          type="url"
+          placeholder="https://www.tradingview.com/x/... or Google Drive image link"
+          value={formData.playbookUrl}
+          onChange={(e) => setFormData({ ...formData, playbookUrl: e.target.value })}
         />
 
         <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">

@@ -19,5 +19,7 @@ export const ENV = {
     ENV: process.env.BYBIT_ENV || 'demo',
   },
   JWT_SECRET: process.env.JWT_SECRET || 'dev_secret_key_12345',
+  AUTH_SECRET: process.env.AUTH_SECRET || process.env.JWT_SECRET || 'dev_secret_key_12345',
+  OWNER_PASSWORD: process.env.OWNER_PASSWORD || 'dinesh10',
 };
 

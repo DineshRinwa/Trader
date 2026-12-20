@@ -31,6 +31,12 @@ class ApiError extends Error {
   }
 }
 
+function handleUnauthorized(res, endpoint) {
+  if (res.status === 401 && !String(endpoint).startsWith('auth/')) {
+    window.dispatchEvent(new CustomEvent('nag:unauthorized'));
+  }
+}
+
 export const apiClient = {
   /**
    * Subscribe to connection status changes
@@ -45,7 +51,11 @@ export const apiClient = {
    */
   checkHealth: async () => {
     try {
-      const res = await fetch(`${API_BASE}/health`, { method: 'GET', cache: 'no-store' });
+      const res = await fetch(`${API_BASE}/health`, {
+        method: 'GET',
+        cache: 'no-store',
+        credentials: 'include',
+      });
       if (res.ok) {
         const data = await res.json();
         notifyListeners({ isOnline: true, isDegraded: !data.success, error: null });
@@ -72,10 +82,11 @@ export const apiClient = {
   get: async (endpoint) => {
     try {
       const res = await fetch(`${API_BASE}/${endpoint}`, {
-        headers: { credentials: 'include' },
+        credentials: 'include',
       });
 
       if (!res.ok) {
+        handleUnauthorized(res, endpoint);
         const errJson = await res.json().catch(() => ({}));
         const error = new ApiError(
           errJson.error?.message || `API error ${res.status} on /${endpoint}`,
@@ -119,11 +130,13 @@ export const apiClient = {
     try {
       const res = await fetch(`${API_BASE}/${endpoint}`, {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       });
 
       if (!res.ok) {
+        handleUnauthorized(res, endpoint);
         const errJson = await res.json().catch(() => ({}));
         const error = new ApiError(
           errJson.error?.message || `Failed to create record on /${endpoint}`,
@@ -153,11 +166,13 @@ export const apiClient = {
     try {
       const res = await fetch(`${API_BASE}/${endpoint}/${id}`, {
         method: 'PUT',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       });
 
       if (!res.ok) {
+        handleUnauthorized(res, endpoint);
         const errJson = await res.json().catch(() => ({}));
         const error = new ApiError(
           errJson.error?.message || `Failed to update record on /${endpoint}/${id}`,
@@ -187,9 +202,11 @@ export const apiClient = {
     try {
       const res = await fetch(`${API_BASE}/${endpoint}/${id}`, {
         method: 'DELETE',
+        credentials: 'include',
       });
 
       if (!res.ok) {
+        handleUnauthorized(res, endpoint);
         const errJson = await res.json().catch(() => ({}));
         const error = new ApiError(
           errJson.error?.message || `Failed to delete record on /${endpoint}/${id}`,

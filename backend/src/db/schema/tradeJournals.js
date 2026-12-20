@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, uuid, jsonb } from 'drizzle-orm/pg-core';
+import { pgTable, text, timestamp, uuid, jsonb, boolean } from 'drizzle-orm/pg-core';
 import { patterns } from './patterns.js';
 
 export const tradeJournals = pgTable('trade_journals', {
@@ -35,6 +35,8 @@ export const tradeJournals = pgTable('trade_journals', {
   liqHit: text('liq_hit'),
   postPsychology: text('post_psychology'),
   mistakes: text('mistakes'),
+  mistakeTags: jsonb('mistake_tags').default([]).notNull(),
+  followedPlan: boolean('followed_plan'),
   bestExecution: text('best_execution'),
   nextTimeImprovement: text('next_time_improvement'),
 

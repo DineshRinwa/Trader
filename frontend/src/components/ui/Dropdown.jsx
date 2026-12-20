@@ -12,6 +12,7 @@ export function Dropdown({
   icon: Icon,
   className,
   menuClassName,
+  listClassName,
   align = 'left',
   error,
 }) {
@@ -90,7 +91,7 @@ export function Dropdown({
             menuClassName
           )}
         >
-          <div className="max-h-60 overflow-y-auto space-y-0.5">
+          <div className={cn('max-h-80 overflow-y-auto space-y-0.5', listClassName)}>
             {options.map((option) => {
               const isSelected = option.value === value;
               const ItemIcon = option.icon;
