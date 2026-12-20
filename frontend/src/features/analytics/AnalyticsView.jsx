@@ -260,16 +260,14 @@ export function AnalyticsView({ trades = [], patterns = [], isLoading = false })
                   }}
                 />
                 <ReferenceLine y={0} stroke="var(--border)" strokeDasharray="2 2" />
-                <Bar
-                  dataKey="netPnL"
-                  radius={[3, 3, 0, 0]}
-                  animationDuration={350}
-                  shape={(props) => {
-                    const { x, y, width, height, value } = props;
-                    const color = value >= 0 ? '#10B981' : '#EF4444';
-                    return <rect x={x} y={y} width={width} height={height} fill={color} rx={3} />;
-                  }}
-                />
+                <Bar dataKey="netPnL" radius={[3, 3, 0, 0]} animationDuration={350}>
+                  {strategyChartData.map((entry, index) => (
+                    <Cell
+                      key={`strategy-cell-${index}`}
+                      fill={(entry.netPnL || 0) >= 0 ? '#10B981' : '#EF4444'}
+                    />
+                  ))}
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>

@@ -113,13 +113,44 @@ export function CardGridSkeleton({ cols = 2, count, cardHeight = 'h-56', classNa
 export function CalendarGridSkeleton({ variant = 'compact', className }) {
   const isFull = variant === 'full';
   return (
-    <div aria-label="Loading calendar" className={cn('grid grid-cols-7 gap-2', className)}>
-      {Array.from({ length: 42 }).map((_, idx) => (
-        <Skeleton
-          key={idx}
-          className={cn(isFull ? 'h-[108px]' : 'h-[68px]', 'w-full rounded-md')}
-        />
-      ))}
+    <div
+      aria-label="Loading calendar"
+      className={cn(
+        'rounded-xl p-6 flex flex-col justify-between h-full border border-border bg-card shadow-card font-sans',
+        className
+      )}
+    >
+      {!isFull && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-4 border-b border-border">
+          <div className="space-y-2">
+            <div className="flex items-center gap-2.5">
+              <Skeleton className="w-9 h-9 rounded-full shrink-0" />
+              <Skeleton className="h-5 w-32" />
+            </div>
+            <Skeleton className="h-3.5 w-44" />
+          </div>
+          <Skeleton className="h-10 w-36 rounded-full" />
+        </div>
+      )}
+
+      <div>
+        <div className="grid grid-cols-7 gap-2 mb-2">
+          {Array.from({ length: 7 }).map((_, idx) => (
+            <div key={idx} className={cn('flex justify-center', isFull ? 'py-2' : 'py-1')}>
+              <Skeleton className="h-3 w-7 rounded" />
+            </div>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-7 gap-2">
+          {Array.from({ length: 42 }).map((_, idx) => (
+            <Skeleton
+              key={idx}
+              className={cn(isFull ? 'h-[108px]' : 'h-[68px]', 'w-full rounded-md')}
+            />
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

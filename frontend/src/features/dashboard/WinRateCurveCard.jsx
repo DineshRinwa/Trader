@@ -74,7 +74,7 @@ export function WinRateCurveCard({ metrics, trades = [], strategyName = 'All Str
             </span>
             <div>
               <h2 className="text-lg font-semibold text-foreground leading-tight">
-                Win Rate &amp; Performance
+                Cumulative Equity Curve
               </h2>
               <p className="text-[13px] text-muted-foreground">{strategyName}</p>
             </div>

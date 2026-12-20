@@ -1,6 +1,7 @@
 import { eq, and, desc, sql, gte, lte } from 'drizzle-orm';
 import { db } from '../config/db.js';
 import { trades } from '../db/schema/trades.js';
+import { tradeJournals } from '../db/schema/tradeJournals.js';
 import { calculateNetPnL, calculateRMultiple, enrichTradesWithRMultiple } from '../utils/decimalMath.js';
 import { bybitService } from './bybitService.js';
 
@@ -107,7 +108,39 @@ export const tradeService = {
       }
     });
 
-    let combined = Array.from(tradeMap.values());
+    let journalPatternMap = new Map();
+    try {
+      const journalRows = await db
+        .select({
+          orderKey: tradeJournals.orderKey,
+          tradeId: tradeJournals.tradeId,
+          bybitOrderId: tradeJournals.bybitOrderId,
+          patternId: tradeJournals.patternId,
+        })
+        .from(tradeJournals);
+      for (const j of journalRows) {
+        if (!j.patternId) continue;
+        if (j.tradeId) journalPatternMap.set(String(j.tradeId), j.patternId);
+        if (j.bybitOrderId) journalPatternMap.set(String(j.bybitOrderId), j.patternId);
+        if (j.orderKey) {
+          journalPatternMap.set(String(j.orderKey), j.patternId);
+          if (String(j.orderKey).startsWith('TRADE:')) {
+            journalPatternMap.set(String(j.orderKey).slice(6), j.patternId);
+          }
+        }
+      }
+    } catch {
+      // Ignore if offline
+    }
+
+    let combined = Array.from(tradeMap.values()).map((t) => {
+      if (t.patternId) return t;
+      const linkedPatternId =
+        journalPatternMap.get(String(t.id)) ||
+        journalPatternMap.get(`TRADE:${t.id}`) ||
+        null;
+      return linkedPatternId ? { ...t, patternId: linkedPatternId } : t;
+    });
 
     if (patternId && patternId !== 'ALL') {
       combined = combined.filter((t) => t.patternId === patternId);

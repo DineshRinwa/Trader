@@ -30,6 +30,31 @@ export function GlobalDataProvider({ children }) {
     return () => unsubscribe();
   }, []);
 
+  // Silently probe /health when disconnected so Render wake-ups or local restarts recover automatically
+  useEffect(() => {
+    if (serverStatus !== 'disconnected') return;
+
+    const probe = async () => {
+      if (document.visibilityState !== 'visible') return;
+      try {
+        const result = await apiClient.checkHealth();
+        if (result.isOnline) {
+          setServerStatus(result.data?.success ? 'connected' : 'degraded');
+          setServerError(null);
+        }
+      } catch {
+        // Stay disconnected until next probe
+      }
+    };
+
+    const intervalId = setInterval(probe, 15000);
+    document.addEventListener('visibilitychange', probe);
+    return () => {
+      clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', probe);
+    };
+  }, [serverStatus]);
+
   const checkConnection = useCallback(async () => {
     setIsRetrying(true);
     try {

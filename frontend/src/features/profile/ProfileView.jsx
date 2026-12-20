@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { HardDrive, Link2, Unlink, RefreshCw, ShieldCheck, Activity, CloudUpload, FileSpreadsheet } from 'lucide-react';
+import { HardDrive, Link2, Unlink, ShieldCheck, Activity, CloudUpload, FileSpreadsheet } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { CardGridSkeleton } from '@/components/ui/Skeleton';
 import { driveService } from '@/services/driveService';
 import { bybitService } from '@/services/bybitService';
-import { formatCurrency } from '@/utils/formatters';
+import { formatUsdt } from '@/utils/formatters';
 import { useToast } from '@/context/ToastContext';
 
 export function ProfileView({
@@ -25,6 +25,7 @@ export function ProfileView({
   const [backingUp, setBackingUp] = useState(false);
   const [importing, setImporting] = useState(false);
   const fileInputRef = useRef(null);
+  const bybitPollInFlightRef = useRef(false);
 
   const refreshStatus = useCallback(async () => {
     try {
@@ -54,6 +55,31 @@ export function ProfileView({
 
   useEffect(() => {
     refreshStatus();
+
+    const syncBybitBalance = async () => {
+      if (bybitPollInFlightRef.current || document.visibilityState !== 'visible') return;
+      bybitPollInFlightRef.current = true;
+      try {
+        const bybitRes = await bybitService.getStatus();
+        setBybit({
+          connected: Boolean(bybitRes?.connected),
+          checking: false,
+          environment: bybitRes?.environment || 'demo',
+          balance: bybitRes?.balance || null,
+        });
+      } catch {
+        // Silent background poll; keep last known balance
+      } finally {
+        bybitPollInFlightRef.current = false;
+      }
+    };
+
+    const intervalId = setInterval(syncBybitBalance, 3000);
+    document.addEventListener('visibilitychange', syncBybitBalance);
+    return () => {
+      clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', syncBybitBalance);
+    };
   }, [refreshStatus]);
 
   const handleConnectDrive = async () => {
@@ -119,24 +145,13 @@ export function ProfileView({
 
   return (
     <div className="space-y-6 animate-fade-in font-sans">
-      <section className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[28px] md:text-[36px] leading-[34px] md:leading-[42px] font-bold tracking-[-0.025em] text-foreground">
-            Profile &amp; Integrations
-          </h1>
-          <p className="text-[13px] leading-[19px] text-muted-foreground mt-1">
-            Manage your Google Drive chart storage connection and account status.
-          </p>
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          icon={RefreshCw}
-          onClick={refreshStatus}
-          disabled={busy}
-        >
-          Refresh Status
-        </Button>
+      <section>
+        <h1 className="text-[28px] md:text-[36px] leading-[34px] md:leading-[42px] font-bold tracking-[-0.025em] text-foreground">
+          Profile &amp; Integrations
+        </h1>
+        <p className="text-[13px] leading-[19px] text-muted-foreground mt-1">
+          Manage your Google Drive chart storage connection and account status.
+        </p>
       </section>
 
       {drive.checking && bybit.checking ? (
@@ -251,7 +266,9 @@ export function ProfileView({
             <div className="rounded-lg border border-border bg-surface-low p-3">
               <div className="text-[11px] font-semibold text-muted-foreground">Equity</div>
               <div className="text-sm font-mono font-semibold text-foreground tabular-nums mt-0.5">
-                {bybit.balance?.totalEquity ? formatCurrency(bybit.balance.totalEquity) : '—'}
+                {bybit.balance?.totalEquityUsdt != null || bybit.balance?.totalEquity != null
+                  ? formatUsdt(bybit.balance.totalEquityUsdt ?? bybit.balance.totalEquity)
+                  : '—'}
               </div>
             </div>
             <div className="rounded-lg border border-border bg-surface-low p-3">

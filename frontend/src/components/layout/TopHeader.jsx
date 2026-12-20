@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
 import { bybitService } from '@/services/bybitService';
-import { formatCurrency } from '@/utils/formatters';
+import { formatUsdt } from '@/utils/formatters';
 
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -119,8 +119,8 @@ export function TopHeader({
               <span className="w-2 h-2 rounded-full bg-profit shrink-0" aria-hidden="true" />
               <span className="text-xs font-medium text-muted-foreground">Bybit</span>
               <span className="text-[13px] font-mono font-medium text-foreground tabular-nums">
-                {bybitStatus.balance?.totalEquity
-                  ? formatCurrency(bybitStatus.balance.totalEquity)
+                {bybitStatus.balance?.totalEquityUsdt != null || bybitStatus.balance?.totalEquity != null
+                  ? formatUsdt(bybitStatus.balance.totalEquityUsdt ?? bybitStatus.balance.totalEquity)
                   : 'Connected'}
               </span>
             </div>

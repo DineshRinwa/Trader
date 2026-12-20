@@ -248,6 +248,7 @@ export function TradeJournalView({
   trades = [],
   initialOrder = null,
   initialTradeTarget = null,
+  onJournalSaved,
 }) {
   const toast = useToast();
   const [subPage, setSubPage] = useState('LIVE'); // 'LIVE' | 'COMPLETED' | 'FILLED'
@@ -405,8 +406,8 @@ export function TradeJournalView({
           orderType: 'COMPLETED',
           netPnL: Number(t.netPnL || 0),
           entryPrice: String(t.entry ?? t.entryPrice ?? ''),
-          stopLoss: String(t.stopLoss ?? ''),
-          takeProfit: String(t.target ?? t.takeProfit ?? ''),
+          stopLoss: String(t.stopLoss ?? matched?.stopLoss ?? ''),
+          takeProfit: String(t.target ?? t.takeProfit ?? matched?.takeProfit ?? ''),
           openTime: t.openTime || null,
           closedTime: t.closedTime || null,
           dateClosed: t.dateClosed || null,
@@ -420,6 +421,17 @@ export function TradeJournalView({
     return savedJournals
       .filter((j) => !activeOrderKeys.has(j.orderKey))
       .map((j, idx) => {
+        const matchedTrade = trades.find(
+          (t) => (j.tradeId && t.id === j.tradeId) || j.orderKey === `TRADE:${t.id}`
+        );
+        const resolvedStopLoss = j.stopLoss || (matchedTrade?.stopLoss != null ? String(matchedTrade.stopLoss) : '');
+        const resolvedTakeProfit =
+          j.takeProfit ||
+          (matchedTrade?.target != null
+            ? String(matchedTrade.target)
+            : matchedTrade?.takeProfit != null
+            ? String(matchedTrade.takeProfit)
+            : '');
         const isCancelledLimit =
           String(j.orderType || '').toUpperCase().includes('LIMIT') && !j.tradeId;
         const hasPostNotes = Boolean(
@@ -443,10 +455,14 @@ export function TradeJournalView({
             ? 'Reviewed'
             : 'Pending SL/TP',
           isLive: false,
-          raw: j,
+          raw: {
+            ...j,
+            stopLoss: resolvedStopLoss,
+            takeProfit: resolvedTakeProfit,
+          },
         };
       });
-  }, [savedJournals, liveQueue]);
+  }, [savedJournals, liveQueue, trades]);
 
   const viewQueue = useMemo(() => {
     return savedJournals.map((j, idx) => ({
@@ -613,16 +629,16 @@ export function TradeJournalView({
     selectByKey(resolvedKey, fallback, targetPage);
   }, [initialTradeTarget, completedQueue, selectByKey]);
 
-  // Auto-select first item in active sub-page queue when switching sub-pages or loading
+  // Auto-select first (top/newest) item in displayedQueue when switching sub-pages, filters, or loading
   // Preserve unsaved Pre-Trade edits if a limit order fills into a matching live position
   useEffect(() => {
     if (isLoading) return;
-    const existsInCurrent = activeQueue.some((item) => item.orderKey === activeKey);
+    const existsInCurrent = displayedQueue.some((item) => item.orderKey === activeKey);
     if (!existsInCurrent) {
       if (subPage === 'LIVE' && formData.symbol) {
         const sym = String(formData.symbol).toUpperCase();
         const side = normalizeSide(formData.side);
-        const filledPos = activeQueue.find(
+        const filledPos = displayedQueue.find(
           (item) =>
             item.orderType === 'LIVE_POSITION' &&
             String(item.symbol || '').toUpperCase() === sym &&
@@ -642,14 +658,14 @@ export function TradeJournalView({
         }
       }
 
-      if (activeQueue.length > 0) {
-        selectByKey(activeQueue[0].orderKey, activeQueue[0].raw, subPage);
+      if (displayedQueue.length > 0) {
+        selectByKey(displayedQueue[0].orderKey, displayedQueue[0].raw, subPage);
       } else {
         setActiveKey('');
         setFormData(EMPTY_FORM);
       }
     }
-  }, [subPage, activeQueue, activeKey, isLoading, selectByKey, formData.symbol, formData.side]);
+  }, [subPage, displayedQueue, activeKey, isLoading, selectByKey, formData.symbol, formData.side]);
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -724,6 +740,7 @@ export function TradeJournalView({
       const nextForm = { ...formData, ...saved };
       savedBaselineRef.current = JSON.stringify(nextForm);
       setFormData(nextForm);
+      onJournalSaved?.();
       toast.success(wasAlreadySaved ? 'Trade journal updated.' : 'Trade journal saved to database.');
     } catch (err) {
       toast.error(err.message || 'Failed to save trade journal.');

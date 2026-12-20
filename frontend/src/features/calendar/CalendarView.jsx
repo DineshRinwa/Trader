@@ -17,9 +17,11 @@ import { formatCurrency } from '@/utils/formatters';
 import { dayContextService } from '@/services/dayContextService';
 import { AlertBanner } from '@/components/feedback/AlertBanner';
 import { CalendarGridSkeleton } from '@/components/ui/Skeleton';
+import { useGlobalData } from '@/context/GlobalDataContext';
 
 export function CalendarView({ trades = [], onSelectDate, variant = 'compact', headerExtra = null, isLoading = false }) {
   const isFull = variant === 'full';
+  const { serverStatus } = useGlobalData();
   const [currentMonth, setCurrentMonth] = useState(() => {
     if (variant === 'full') {
       const m = new URLSearchParams(window.location.search).get('month');
@@ -69,6 +71,10 @@ export function CalendarView({ trades = [], onSelectDate, variant = 'compact', h
   }, [isFull, currentMonth]);
 
   useEffect(() => {
+    if (serverStatus === 'disconnected') {
+      setContextError('');
+      return;
+    }
     let cancelled = false;
     setContextError('');
     dayContextService
@@ -78,12 +84,14 @@ export function CalendarView({ trades = [], onSelectDate, variant = 'compact', h
       })
       .catch((err) => {
         console.error('Failed to load calendar context summary:', err);
-        if (!cancelled) setContextError(err.message || 'Failed to load day notes & macro badges.');
+        if (!cancelled) {
+          setContextError("Couldn't load day notes & macro badges.");
+        }
       });
     return () => {
       cancelled = true;
     };
-  }, [rangeStartKey, rangeEndKey, summaryRetryKey]);
+  }, [rangeStartKey, rangeEndKey, summaryRetryKey, serverStatus]);
 
   // Calculate Month Total P&L and trade count
   const { monthTotal, monthTradeCount } = useMemo(() => {
@@ -226,7 +234,7 @@ export function CalendarView({ trades = [], onSelectDate, variant = 'compact', h
               key={dateKey}
               onClick={() => onSelectDate && onSelectDate(dateKey)}
               className={`${isFull ? 'min-h-[108px] p-3' : 'min-h-[68px] p-2'} w-full rounded-md border transition-colors duration-150 cursor-pointer flex flex-col justify-between text-left font-sans focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${bgClass} ${
-                isToday ? 'bg-card border-2 border-primary' : ''
+                isToday ? `${dayData && dayData.count > 0 ? '' : 'bg-card '}border-2 border-primary` : ''
               }`}
               aria-label={`${format(day, 'MMMM d, yyyy')}${dayData?.count ? `, ${dayData.count} trades, ${formatCurrency(dayData.netPnL)}` : ', no trades'}${hasReview ? ', has notes or macro' : ''}`}
               title="Click to view day analysis and pages"

@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { bybitService } from '@/services/bybitService';
 import { formatCurrency } from '@/utils/formatters';
+import { calculatePerformanceMetrics } from '@/utils/calculations';
 import { KpiStripSkeleton } from '@/components/ui/Skeleton';
 import {
-  CheckCircle2,
+  ArrowUpDown,
   Wallet,
   Archive,
   Percent,
@@ -11,6 +12,8 @@ import {
 
 export function PermanentArchiveCard() {
   const [stats, setStats] = useState(null);
+  const [metrics, setMetrics] = useState(null);
+  const [extremes, setExtremes] = useState({ bestWin: 0, maxLoss: 0 });
   const [loading, setLoading] = useState(true);
 
   const fetchStats = async () => {
@@ -18,6 +21,17 @@ export function PermanentArchiveCard() {
       const res = await bybitService.getAllArchived();
       if (res && res.summary) {
         setStats(res.summary);
+      }
+      if (res && Array.isArray(res.data)) {
+        setMetrics(calculatePerformanceMetrics(res.data));
+        let bestWin = 0;
+        let maxLoss = 0;
+        for (const t of res.data) {
+          const pnl = Number(t.netPnL) || 0;
+          if (pnl > bestWin) bestWin = pnl;
+          if (pnl < maxLoss) maxLoss = pnl;
+        }
+        setExtremes({ bestWin, maxLoss });
       }
     } catch (err) {
       console.warn('[PermanentArchiveCard] Failed to load archive summary:', err);
@@ -42,7 +56,7 @@ export function PermanentArchiveCard() {
             Performance Analytics
           </h1>
           <p className="text-[13px] leading-[19px] text-muted-foreground tabular-nums">
-            {loading ? 'Loading archived trades...' : `${stats?.totalTrades ?? 0} archived trades · ${stats?.winRate ?? 0}% win rate · 2x Safe ($0 Cost) redundancy`}
+            {loading ? 'Loading archived trades...' : `${stats?.totalTrades ?? 0} archived trades · ${stats?.winRate ?? 0}% win rate`}
           </p>
         </div>
       </section>
@@ -117,23 +131,31 @@ export function PermanentArchiveCard() {
             </div>
           </article>
 
-          {/* 4. Data Redundancy */}
+          {/* 4. Best Win / Max Loss */}
           <article className="h-full rounded-xl bg-card border border-border p-6 flex flex-col justify-between gap-4 shadow-card">
             <header className="flex items-start justify-between gap-2">
-              <div>
-                <h2 className="text-xs font-medium text-muted-foreground">Data Redundancy</h2>
-                <p className="text-[22px] font-semibold leading-tight tracking-tight text-profit-text mt-1.5">
-                  2x Safe ($0 Cost)
-                </p>
+              <div className="min-w-0">
+                <h2 className="text-xs font-medium text-muted-foreground">Max Win / Max Loss</h2>
+                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 mt-1.5">
+                  <span className="text-xl sm:text-[22px] font-semibold leading-tight tracking-tight text-profit-text tabular-nums">
+                    {extremes.bestWin > 0 ? formatCurrency(extremes.bestWin) : '—'}
+                  </span>
+                  <span className="text-xs text-muted-foreground">/</span>
+                  <span className="text-xl sm:text-[22px] font-semibold leading-tight tracking-tight text-loss-text tabular-nums">
+                    {extremes.maxLoss < 0 ? formatCurrency(extremes.maxLoss) : '—'}
+                  </span>
+                </div>
               </div>
-              <span className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-profit-surface text-on-profit-surface shrink-0">
-                <CheckCircle2 className="w-[18px] h-[18px]" aria-hidden="true" />
+              <span className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-muted text-muted-foreground shrink-0">
+                <ArrowUpDown className="w-[18px] h-[18px]" aria-hidden="true" />
               </span>
             </header>
             <div className="flex items-center justify-between pt-3 border-t border-border">
-              <span className="text-[13px] text-muted-foreground">Disk + Google Drive</span>
-              <span className="font-mono text-[11px] font-medium px-2.5 py-1 rounded-full bg-profit-surface text-on-profit-surface">
-                Synced
+              <span className="text-[13px] text-muted-foreground">Avg Win / Loss</span>
+              <span className="font-mono text-[11px] font-medium px-2.5 py-1 rounded-full bg-muted text-foreground tabular-nums">
+                {metrics
+                  ? `${formatCurrency(metrics.averageWin)} / ${formatCurrency(-Math.abs(metrics.averageLoss))}`
+                  : '—'}
               </span>
             </div>
           </article>

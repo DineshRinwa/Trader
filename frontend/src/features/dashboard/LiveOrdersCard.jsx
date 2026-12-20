@@ -2,8 +2,9 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { bybitService } from '@/services/bybitService';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { TableRowsSkeleton } from '@/components/ui/Skeleton';
+import { Skeleton, TableRowsSkeleton } from '@/components/ui/Skeleton';
 import { AlertBanner } from '@/components/feedback/AlertBanner';
+import { useGlobalData } from '@/context/GlobalDataContext';
 import { formatCurrency } from '@/utils/formatters';
 import { Activity, BookOpen, Clock, RefreshCw } from 'lucide-react';
 
@@ -34,6 +35,8 @@ const TPSL_STOP_TYPES = new Set([
 ]);
 
 export function LiveOrdersCard({ onOpenJournal }) {
+  const { serverStatus } = useGlobalData();
+  const isServerOffline = serverStatus === 'disconnected';
   const [positions, setPositions] = useState([]);
   const [openOrders, setOpenOrders] = useState([]);
   const [connected, setConnected] = useState(true);
@@ -46,6 +49,11 @@ export function LiveOrdersCard({ onOpenJournal }) {
   const failCountRef = useRef(0);
 
   const fetchLive = useCallback(async () => {
+    if (isServerOffline) {
+      setSyncError(null);
+      setIsLoading(false);
+      return;
+    }
     if (inFlightRef.current) return;
     inFlightRef.current = true;
     try {
@@ -74,12 +82,12 @@ export function LiveOrdersCard({ onOpenJournal }) {
     } catch (err) {
       failCountRef.current += 1;
       setIsStale(true);
-      setSyncError(err.message || 'Unable to sync live positions from Bybit.');
+      setSyncError('Unable to sync live positions from Bybit.');
     } finally {
       inFlightRef.current = false;
       setIsLoading(false);
     }
-  }, []);
+  }, [isServerOffline]);
 
   // Poll every 3s (backing off to 10s on repeated errors) to avoid Bybit rate limits
   useEffect(() => {
@@ -124,6 +132,40 @@ export function LiveOrdersCard({ onOpenJournal }) {
 
   const totalActive = positions.length + openOrders.length;
 
+  if (isLoading) {
+    return (
+      <section
+        aria-label="Loading live positions and limit orders"
+        className="rounded-xl p-6 space-y-5 bg-card border border-border shadow-card font-sans"
+      >
+        <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border">
+          <div className="flex items-center gap-3">
+            <Skeleton className="w-9 h-9 rounded-full shrink-0" />
+            <div className="space-y-2">
+              <Skeleton className="h-5 w-52" />
+              <Skeleton className="h-3.5 w-64" />
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Skeleton className="h-6 w-16 rounded-full" />
+            <Skeleton className="h-6 w-16 rounded-full" />
+          </div>
+        </header>
+        <div className="rounded-lg border border-border overflow-hidden">
+          <div className="grid grid-cols-6 gap-4 px-4 py-3 bg-surface-low border-b border-border">
+            <Skeleton className="h-3.5 w-16" />
+            <Skeleton className="h-3.5 w-12" />
+            <Skeleton className="h-3.5 w-14" />
+            <Skeleton className="h-3.5 w-20" />
+            <Skeleton className="h-3.5 w-20" />
+            <Skeleton className="h-3.5 w-16 ml-auto" />
+          </div>
+          <TableRowsSkeleton rows={3} rowHeight="h-11" className="p-3" />
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className="rounded-xl p-6 space-y-5 bg-card border border-border shadow-card font-sans">
       <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border">
@@ -151,7 +193,7 @@ export function LiveOrdersCard({ onOpenJournal }) {
         </div>
       </header>
 
-      {syncError && (
+      {syncError && !isServerOffline && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <AlertBanner type="warning" message={syncError} className="p-3" />
           <Button variant="outline" size="sm" icon={RefreshCw} onClick={fetchLive}>
@@ -160,15 +202,17 @@ export function LiveOrdersCard({ onOpenJournal }) {
         </div>
       )}
 
-      {isLoading ? (
-        <TableRowsSkeleton rows={3} rowHeight="h-11" className="py-2" />
-      ) : !connected ? (
+      {!connected ? (
         <div className="py-8 text-center text-sm text-muted-foreground rounded-md bg-surface-low border border-dashed border-border">
           Bybit is not connected. Connect your exchange API to view live positions and open limit orders.
         </div>
       ) : totalActive === 0 ? (
         <div className="py-8 text-center text-sm text-muted-foreground rounded-md bg-surface-low border border-dashed border-border">
-          No live positions or open limit orders active on Bybit right now.
+          {isServerOffline
+            ? 'Backend is offline — live positions paused.'
+            : syncError
+            ? 'Live positions unavailable until Bybit responds.'
+            : 'No live positions or open limit orders active on Bybit right now.'}
         </div>
       ) : (
         <div className={`space-y-6 transition-opacity ${isStale ? 'opacity-65' : 'opacity-100'}`}>
@@ -362,9 +406,9 @@ export function LiveOrdersCard({ onOpenJournal }) {
                           {formatPrice(ord.price > 0 ? ord.price : ord.triggerPrice)}
                         </td>
                         <td className="py-3.5 px-4 text-[13px] font-mono tabular-nums text-foreground">
-                          {ord.qty > 0 && ord.leavesQty !== ord.qty
+                          {ord.qty > 0 && ord.leavesQty != null && ord.leavesQty !== ord.qty
                             ? `${ord.leavesQty} / ${ord.qty}`
-                            : ord.leavesQty}
+                            : (ord.leavesQty ?? ord.qty ?? '—')}
                         </td>
                         <td className="py-3.5 px-4 text-[13px] font-mono tabular-nums text-loss-text">
                           {formatPrice(ord.stopLoss)}

@@ -1,6 +1,7 @@
-import { eq, and, desc } from 'drizzle-orm';
+import { eq, and, or, desc } from 'drizzle-orm';
 import { db } from '../config/db.js';
 import { tradeJournals } from '../db/schema/tradeJournals.js';
+import { trades } from '../db/schema/trades.js';
 
 const ALLOWED_FIELDS = [
   'bybitOrderId',
@@ -66,6 +67,39 @@ function buildJournalPatch(payload = {}) {
   return patch;
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function syncPatternToTrades(record) {
+  if (!record) return;
+  const rawOrderKey = String(record.orderKey || '');
+  const strippedTradeId = rawOrderKey.startsWith('TRADE:') ? rawOrderKey.slice(6) : null;
+  const candidates = [record.tradeId, strippedTradeId, record.bybitOrderId]
+    .filter(Boolean)
+    .map((v) => String(v));
+
+  if (candidates.length === 0) return;
+
+  const filters = [];
+  for (const val of new Set(candidates)) {
+    filters.push(eq(trades.externalId, val));
+    if (UUID_RE.test(val)) {
+      filters.push(eq(trades.id, val));
+    }
+  }
+
+  try {
+    await db
+      .update(trades)
+      .set({
+        patternId: record.patternId || null,
+        updatedAt: new Date(),
+      })
+      .where(filters.length === 1 ? filters[0] : or(...filters));
+  } catch (err) {
+    console.warn('[TradeJournalService] Could not sync patternId to trades:', err.message);
+  }
+}
+
 export const tradeJournalService = {
   async getAll({ status, symbol, patternId } = {}) {
     const conditions = [];
@@ -114,6 +148,7 @@ export const tradeJournalService = {
         .set(patch)
         .where(eq(tradeJournals.id, existing.id))
         .returning();
+      await syncPatternToTrades(updated);
       return { record: updated, created: false };
     }
 
@@ -131,6 +166,7 @@ export const tradeJournalService = {
         ...patch,
       })
       .returning();
+    await syncPatternToTrades(created);
     return { record: created, created: true };
   },
 

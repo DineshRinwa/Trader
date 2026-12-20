@@ -29,6 +29,18 @@ export function formatNumber(val, decimals = 2) {
 }
 
 /**
+ * Formats a wallet balance in USDT (e.g. 1,250.45 USDT)
+ */
+export function formatUsdt(amount) {
+  if (amount === null || amount === undefined || isNaN(amount)) return '0.00 USDT';
+  const formatted = new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(Number(amount));
+  return `${formatted} USDT`;
+}
+
+/**
  * Formats percentages, e.g. 54.2%
  */
 export function formatPercent(value, decimals = 1) {

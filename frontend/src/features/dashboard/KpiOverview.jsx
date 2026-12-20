@@ -5,7 +5,7 @@ import { cn } from '@/utils/cn';
 import { KpiStripSkeleton } from '@/components/ui/Skeleton';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 
-export function KpiOverview({ metrics, isLoading = false }) {
+export function KpiOverview({ metrics, isLoading = false, selectedPeriod = 'ALL' }) {
   if (isLoading) {
     return <KpiStripSkeleton count={5} />;
   }
@@ -46,7 +46,7 @@ export function KpiOverview({ metrics, isLoading = false }) {
         </header>
         <div className="flex items-center justify-between pt-3 border-t border-[#27272A]">
           <span className="text-[13px] text-[#A1A1AA]">
-            {isProfitable ? 'Profitable' : isLosing ? 'Drawdown' : 'Breakeven'}
+            {isProfitable ? 'Profitable' : isLosing ? 'Net Loss' : 'Breakeven'}
           </span>
           <span className="font-mono text-[11px] font-medium px-2.5 py-1 rounded-full bg-[#222226] text-white tabular-nums">
             {winningTrades}W · {losingTrades}L
@@ -68,7 +68,7 @@ export function KpiOverview({ metrics, isLoading = false }) {
           </span>
         </header>
         <div className="flex items-center justify-between pt-3 border-t border-border">
-          <span className="text-[13px] text-muted-foreground">Execution rate</span>
+          <span className="text-[13px] text-muted-foreground">Profit rate</span>
           <span className="font-mono text-[11px] font-medium px-2.5 py-1 rounded-full bg-muted text-foreground tabular-nums">
             {totalTrades} Trades
           </span>
@@ -123,7 +123,7 @@ export function KpiOverview({ metrics, isLoading = false }) {
         <div className="flex items-center justify-between pt-3 border-t border-border">
           <span className="text-[13px] text-muted-foreground">Expectancy</span>
           <span className="font-mono text-[11px] font-medium px-2.5 py-1 rounded-full bg-muted text-foreground tabular-nums">
-            {oneRBaseline ? `1R: $${Math.round(oneRBaseline)}` : '1R Baseline'}
+            {oneRBaseline ? `1R: $${Math.round(oneRBaseline)}` : 'No SL / Losses'}
           </span>
         </div>
       </article>
@@ -144,7 +144,7 @@ export function KpiOverview({ metrics, isLoading = false }) {
         <div className="flex items-center justify-between pt-3 border-t border-border">
           <span className="text-[13px] text-muted-foreground">Closed</span>
           <span className="font-mono text-[11px] font-medium px-2.5 py-1 rounded-full bg-muted text-foreground">
-            Window
+            {selectedPeriod === 'ALL' ? 'All Time' : selectedPeriod}
           </span>
         </div>
       </article>

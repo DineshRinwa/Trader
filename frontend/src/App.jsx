@@ -13,7 +13,6 @@ import { CalendarView } from '@/features/calendar/CalendarView';
 import { AnalyticsView } from '@/features/analytics/AnalyticsView';
 import { LiveOrdersCard } from '@/features/dashboard/LiveOrdersCard';
 import { KpiOverview } from '@/features/dashboard/KpiOverview';
-import { PatternFilterBar } from '@/features/dashboard/PatternFilterBar';
 import { StrategiesHubView } from '@/features/patterns/StrategiesHubView';
 import { ProfileView } from '@/features/profile/ProfileView';
 import { NotesMacroView } from '@/features/notes/NotesMacroView';
@@ -147,6 +146,8 @@ function MainAppLayout() {
         rMultiple: t.rMultiple ?? null,
         netPnL: Number(t.netPnL) || 0,
         roi: t.roi || 0,
+        closedTime: t.closedTime || t.updatedTime || null,
+        createdAt: t.createdAt || null,
         source: t.source || 'bybit_archive',
       }));
 
@@ -157,7 +158,7 @@ function MainAppLayout() {
 
       const mergedTrades = Array.from(tradeMap.values());
       tradesSignatureRef.current = mergedTrades
-        .map((t) => `${t.id}:${t.netPnL}:${t.rMultiple ?? ''}`)
+        .map((t) => `${t.id}:${t.patternId ?? ''}:${t.netPnL}:${t.rMultiple ?? ''}`)
         .join('|');
 
       setPatterns(loadedPatterns && loadedPatterns.length > 0 ? loadedPatterns : []);
@@ -168,6 +169,16 @@ function MainAppLayout() {
       setIsLoading(false);
     }
   }, []);
+
+  const prevServerStatusRef = useRef(serverStatus);
+  useEffect(() => {
+    const prev = prevServerStatusRef.current;
+    prevServerStatusRef.current = serverStatus;
+    if (prev === 'disconnected' && serverStatus === 'connected') {
+      toast.success('Backend connection restored');
+      loadData();
+    }
+  }, [serverStatus, toast, loadData]);
 
   // Silent refresh for trades without flashing global loading state
   const refreshTradesSilently = useCallback(async () => {
@@ -193,6 +204,8 @@ function MainAppLayout() {
         rMultiple: t.rMultiple ?? null,
         netPnL: Number(t.netPnL) || 0,
         roi: t.roi || 0,
+        closedTime: t.closedTime || t.updatedTime || null,
+        createdAt: t.createdAt || null,
         source: t.source || 'bybit_archive',
       }));
 
@@ -202,7 +215,7 @@ function MainAppLayout() {
 
       const merged = Array.from(tradeMap.values());
       const nextSig = merged
-        .map((t) => `${t.id}:${t.netPnL}:${t.rMultiple ?? ''}`)
+        .map((t) => `${t.id}:${t.patternId ?? ''}:${t.netPnL}:${t.rMultiple ?? ''}`)
         .join('|');
 
       if (nextSig !== tradesSignatureRef.current) {
@@ -284,12 +297,13 @@ function MainAppLayout() {
       }[selectedPeriod];
 
       if (lookbackDays) {
-        const cutoff = new Date(Date.now() - lookbackDays * 24 * 60 * 60 * 1000);
-        result = result.filter((t) => {
-          if (!t.dateClosed) return false;
-          const d = new Date(t.dateClosed);
-          return !Number.isNaN(d.getTime()) && d >= cutoff;
-        });
+        const cutoffDate = new Date();
+        cutoffDate.setDate(cutoffDate.getDate() - (lookbackDays - 1));
+        const yyyy = cutoffDate.getFullYear();
+        const mm = String(cutoffDate.getMonth() + 1).padStart(2, '0');
+        const dd = String(cutoffDate.getDate()).padStart(2, '0');
+        const cutoffKey = `${yyyy}-${mm}-${dd}`;
+        result = result.filter((t) => t.dateClosed && t.dateClosed >= cutoffKey);
       }
     }
 
@@ -545,7 +559,7 @@ function MainAppLayout() {
                 </div>
               </section>
 
-              <KpiOverview metrics={metrics} isLoading={isLoading} />
+              <KpiOverview metrics={metrics} isLoading={isLoading} selectedPeriod={selectedPeriod} />
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
                 <div className="lg:col-span-5 flex flex-col">
@@ -625,6 +639,7 @@ function MainAppLayout() {
               trades={trades}
               initialOrder={selectedJournalOrder}
               initialTradeTarget={selectedJournalTrade}
+              onJournalSaved={refreshTradesSilently}
             />
           )}
 
