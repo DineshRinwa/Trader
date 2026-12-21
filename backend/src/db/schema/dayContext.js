@@ -9,6 +9,7 @@ export const dayNotes = pgTable('day_notes', {
   patternId: uuid('pattern_id').references(() => patterns.id, { onDelete: 'set null' }),
   labels: jsonb('labels').default([]).notNull(),
   images: jsonb('images').default([]).notNull(),
+  videoUrl: text('video_url'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
@@ -22,6 +23,7 @@ export const dayMacros = pgTable('day_macros', {
   summary: text('summary'),
   labels: jsonb('labels').default([]).notNull(),
   images: jsonb('images').default([]).notNull(),
+  videoUrl: text('video_url'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });

@@ -1,6 +1,21 @@
-import { eq, desc, gte, lte, and } from 'drizzle-orm';
+import { eq, desc, gte, lte, and, sql } from 'drizzle-orm';
 import { db } from '../config/db.js';
 import { dayNotes, dayMacros } from '../db/schema/dayContext.js';
+import { sanitizeYouTubeUrl } from '../utils/youtube.js';
+
+let videoColsEnsured = false;
+async function ensureDayContextVideoCols() {
+  if (videoColsEnsured) return;
+  try {
+    await db.execute(sql`
+      ALTER TABLE "day_notes" ADD COLUMN IF NOT EXISTS "video_url" text;
+      ALTER TABLE "day_macros" ADD COLUMN IF NOT EXISTS "video_url" text;
+    `);
+    videoColsEnsured = true;
+  } catch {
+    // Non-fatal if offline
+  }
+}
 
 export function normalizeLabels(labels) {
   if (!Array.isArray(labels)) return [];
@@ -28,6 +43,7 @@ export function sanitizeImages(images) {
 
 export const dayContextService = {
   async listAll({ date } = {}) {
+    await ensureDayContextVideoCols();
     const notes = date
       ? await db.select().from(dayNotes).where(eq(dayNotes.date, date)).orderBy(desc(dayNotes.date), desc(dayNotes.createdAt))
       : await db.select().from(dayNotes).orderBy(desc(dayNotes.date), desc(dayNotes.createdAt));
@@ -60,6 +76,7 @@ export const dayContextService = {
   },
 
   async getByDate(date) {
+    await ensureDayContextVideoCols();
     const [macroRow] = await db
       .select()
       .from(dayMacros)
@@ -97,6 +114,7 @@ export const dayContextService = {
   },
 
   async getCalendarSummary({ startDate, endDate } = {}) {
+    await ensureDayContextVideoCols();
     const noteWhere =
       startDate && endDate
         ? and(gte(dayNotes.date, startDate), lte(dayNotes.date, endDate))
@@ -142,6 +160,7 @@ export const dayContextService = {
           m.volatility ||
           m.session ||
           m.summary ||
+          m.videoUrl ||
           (m.labels && m.labels.length > 0) ||
           (m.images && m.images.length > 0)
       );
@@ -159,6 +178,7 @@ export const dayContextService = {
   },
 
   async upsertMacro(date, payload) {
+    await ensureDayContextVideoCols();
     const values = {
       date,
       event: payload.event ? String(payload.event).trim() : null,
@@ -167,6 +187,7 @@ export const dayContextService = {
       summary: payload.summary ? String(payload.summary).trim() : null,
       labels: normalizeLabels(payload.labels),
       images: sanitizeImages(payload.images),
+      videoUrl: payload.videoUrl !== undefined ? sanitizeYouTubeUrl(payload.videoUrl) : null,
       updatedAt: new Date(),
     };
 
@@ -190,6 +211,7 @@ export const dayContextService = {
   },
 
   async createNote(payload) {
+    await ensureDayContextVideoCols();
     const [created] = await db
       .insert(dayNotes)
       .values({
@@ -199,12 +221,14 @@ export const dayContextService = {
         patternId: payload.patternId || null,
         labels: normalizeLabels(payload.labels),
         images: sanitizeImages(payload.images),
+        videoUrl: payload.videoUrl !== undefined ? sanitizeYouTubeUrl(payload.videoUrl) : null,
       })
       .returning();
     return created;
   },
 
   async updateNote(id, payload) {
+    await ensureDayContextVideoCols();
     const updateValues = {
       updatedAt: new Date(),
     };
@@ -213,6 +237,7 @@ export const dayContextService = {
     if (payload.patternId !== undefined) updateValues.patternId = payload.patternId || null;
     if (payload.labels !== undefined) updateValues.labels = normalizeLabels(payload.labels);
     if (payload.images !== undefined) updateValues.images = sanitizeImages(payload.images);
+    if (payload.videoUrl !== undefined) updateValues.videoUrl = sanitizeYouTubeUrl(payload.videoUrl);
 
     const [updated] = await db
       .update(dayNotes)

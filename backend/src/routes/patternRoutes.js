@@ -18,6 +18,7 @@ const patternSchema = z.object({
   targetRule: z.string().optional(),
   idealMarket: z.string().optional(),
   playbookUrl: z.string().optional().nullable(),
+  videoUrl: z.string().optional().nullable(),
   notes: z.string().optional(),
 });
 

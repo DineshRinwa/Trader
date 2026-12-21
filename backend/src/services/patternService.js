@@ -2,15 +2,17 @@ import { eq, and, sql } from 'drizzle-orm';
 import { db } from '../config/db.js';
 import { patterns } from '../db/schema/patterns.js';
 import { trades } from '../db/schema/trades.js';
+import { sanitizeYouTubeUrl } from '../utils/youtube.js';
 
-let playbookColEnsured = false;
-async function ensurePlaybookCol() {
-  if (playbookColEnsured) return;
+let patternColsEnsured = false;
+async function ensurePatternCols() {
+  if (patternColsEnsured) return;
   try {
     await db.execute(sql`
       ALTER TABLE "patterns" ADD COLUMN IF NOT EXISTS "playbook_url" text;
+      ALTER TABLE "patterns" ADD COLUMN IF NOT EXISTS "video_url" text;
     `);
-    playbookColEnsured = true;
+    patternColsEnsured = true;
   } catch {
     // Non-fatal if offline
   }
@@ -22,7 +24,7 @@ export const patternService = {
    */
   async getAll({ userId, includeArchived = true } = {}) {
     try {
-      await ensurePlaybookCol();
+      await ensurePatternCols();
       let query = db.select().from(patterns);
       if (!includeArchived) {
         query = query.where(eq(patterns.isArchived, false));
@@ -52,6 +54,8 @@ export const patternService = {
    * Creates a new pattern (PAT-01)
    */
   async create(data) {
+    await ensurePatternCols();
+    const videoUrl = sanitizeYouTubeUrl(data.videoUrl);
     const result = await db.insert(patterns).values({
       name: data.name,
       category: data.category || 'CHART_PATTERN',
@@ -63,6 +67,8 @@ export const patternService = {
       stopLossRule: data.stopLossRule,
       targetRule: data.targetRule,
       idealMarket: data.idealMarket,
+      playbookUrl: data.playbookUrl ? String(data.playbookUrl).trim() : null,
+      videoUrl: videoUrl ?? null,
       notes: data.notes,
     }).returning();
     return result[0];
@@ -72,8 +78,16 @@ export const patternService = {
    * Updates pattern details
    */
   async update(id, data) {
+    await ensurePatternCols();
+    const nextData = { ...data, updatedAt: new Date() };
+    if (data.playbookUrl !== undefined) {
+      nextData.playbookUrl = data.playbookUrl ? String(data.playbookUrl).trim() : null;
+    }
+    if (data.videoUrl !== undefined) {
+      nextData.videoUrl = sanitizeYouTubeUrl(data.videoUrl);
+    }
     const result = await db.update(patterns)
-      .set({ ...data, updatedAt: new Date() })
+      .set(nextData)
       .where(eq(patterns.id, id))
       .returning();
     return result[0];
