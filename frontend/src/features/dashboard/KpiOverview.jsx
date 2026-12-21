@@ -25,7 +25,7 @@ export function KpiOverview({ metrics, isLoading = false, selectedPeriod = 'ALL'
   const isLosing = netPnL < 0;
 
   return (
-    <section aria-label="Key trading metrics" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-stretch font-sans">
+    <section aria-label="Key trading metrics" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-stretch font-sans animate-fade-in">
       {/* 1. Focal Obsidian Card: Net P&L (Talmo Lead Card Pattern) */}
       <article className="h-full rounded-xl bg-[#18181B] dark:bg-[#2C2C31] border border-[#18181B] dark:border-border p-6 flex flex-col justify-between gap-4 shadow-card">
         <header className="flex items-start justify-between gap-2">

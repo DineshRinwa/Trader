@@ -7,17 +7,13 @@ import React, { useEffect, useRef, useState } from 'react';
  */
 export function AnimatedNumber({ value, formatter = (v) => String(v), duration = 600 }) {
   const numericValue = typeof value === 'number' && Number.isFinite(value) ? value : null;
-  const [displayValue, setDisplayValue] = useState(numericValue ?? 0);
-  const prevValueRef = useRef(numericValue);
+  const [displayValue, setDisplayValue] = useState(0);
+  const prevValueRef = useRef(0);
 
   useEffect(() => {
     if (numericValue === null) return;
 
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-
-    if (prefersReduced || duration <= 0) {
+    if (duration <= 0) {
       setDisplayValue(numericValue);
       prevValueRef.current = numericValue;
       return;

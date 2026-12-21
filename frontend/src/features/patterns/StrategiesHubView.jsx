@@ -100,6 +100,7 @@ export function StrategiesHubView({
           trades={trades}
           isLoading={isLoading}
           readOnly={readOnly}
+          onSelectStrategyAnalytics={onSelectStrategyAnalytics}
         />
       )}
     </div>

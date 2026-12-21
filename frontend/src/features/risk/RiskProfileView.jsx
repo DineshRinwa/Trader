@@ -1,19 +1,69 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ResponsiveContainer, AreaChart, Area, ReferenceLine } from 'recharts';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Dropdown } from '@/components/ui/Dropdown';
+import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { AlertBanner } from '@/components/feedback/AlertBanner';
 import { KpiStripSkeleton, ChartCardSkeleton } from '@/components/ui/Skeleton';
 import { DailyRiskGuardrailsCard } from './DailyRiskGuardrailsCard';
 import { PERIOD_FILTERS, PERIOD_LABELS } from '@/constants/timeframes';
 import { calculatePerformanceMetrics } from '@/utils/calculations';
 import { formatCurrency, formatPercent, formatNumber, formatRMultiple } from '@/utils/formatters';
-import { AlertTriangle, Clock, Layers, Shield } from 'lucide-react';
+import { bybitService } from '@/services/bybitService';
+import { useGlobalData } from '@/context/GlobalDataContext';
+import {
+  AlertTriangle,
+  ArrowUpDown,
+  ArrowUpRight,
+  Clock,
+  Layers,
+  Shield,
+  TrendingUp,
+  TrendingDown,
+} from 'lucide-react';
 
-export function RiskProfileView({ patterns = [], trades = [], isLoading = false, readOnly = false }) {
+const SORT_OPTIONS = [
+  { value: 'DEFAULT', label: 'Default Order' },
+  { value: 'MAX_DD', label: 'Highest Drawdown' },
+  { value: 'WORST_EXPECTANCY', label: 'Worst Expectancy' },
+  { value: 'BEST_EXPECTANCY', label: 'Best Expectancy' },
+  { value: 'MOST_TRADES', label: 'Most Trades' },
+];
+
+export function RiskProfileView({
+  patterns = [],
+  trades = [],
+  isLoading = false,
+  readOnly = false,
+  onSelectStrategyAnalytics,
+}) {
+  const { serverStatus } = useGlobalData();
   const [selectedStrategyId, setSelectedStrategyId] = useState('ALL');
   const [selectedPeriod, setSelectedPeriod] = useState('ALL');
+  const [sortBy, setSortBy] = useState('DEFAULT');
+  const [alertsOnly, setAlertsOnly] = useState(false);
+  const [accountEquityUsdt, setAccountEquityUsdt] = useState(null);
+
+  useEffect(() => {
+    if (serverStatus === 'disconnected') return undefined;
+    let cancelled = false;
+    bybitService
+      .getStatus()
+      .then((res) => {
+        if (cancelled) return;
+        const raw = res?.balance?.totalEquityUsdt ?? res?.balance?.totalEquity;
+        const num = Number(raw);
+        if (Number.isFinite(num) && num > 0) {
+          setAccountEquityUsdt(num);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [serverStatus]);
 
   const strategyOptions = useMemo(() => [
     { value: 'ALL', label: 'All Strategies', icon: Layers, badge: `${patterns.length}` },
@@ -60,17 +110,66 @@ export function RiskProfileView({ patterns = [], trades = [], isLoading = false,
     return patterns.filter((p) => p.id === selectedStrategyId);
   }, [patterns, selectedStrategyId]);
 
-  // Compute risk profile for each visible pattern
+  // Compute risk profile + mini equity sparkline for each visible pattern
   const patternProfiles = useMemo(() => {
     return visiblePatterns.map((pat) => {
-      const patTrades = periodFilteredTrades.filter((t) => t.patternId === pat.id);
+      const patTrades = periodFilteredTrades
+        .filter((t) => t.patternId === pat.id)
+        .sort((a, b) => {
+          const dateDiff = new Date(a.dateClosed) - new Date(b.dateClosed);
+          if (dateDiff !== 0) return dateDiff;
+          return String(a.closedTime || a.createdAt || '').localeCompare(String(b.closedTime || b.createdAt || ''));
+        });
       const metrics = calculatePerformanceMetrics(patTrades);
+      const defaultRiskAmount = Number(pat.defaultRisk) || 100;
+      const strategyDdThreshold = defaultRiskAmount * 5;
+      const isNegativeExpectancy = metrics.totalTrades >= 5 && metrics.expectancy < 0;
+      const isStrategyDdAlert =
+        metrics.totalTrades >= 3 && Math.abs(metrics.maxDrawdown) >= strategyDdThreshold;
+      const hasAlert = isNegativeExpectancy || isStrategyDdAlert || metrics.currentLosingStreak >= 3;
+
+      let running = 0;
+      const sparkline = patTrades.map((t, i) => {
+        running += Number(t.netPnL) || 0;
+        return {
+          idx: i + 1,
+          equity: Number(running.toFixed(2)),
+        };
+      });
+
       return {
         pattern: pat,
         metrics,
+        sparkline,
+        hasAlert,
+        isNegativeExpectancy,
+        isStrategyDdAlert,
+        defaultRiskAmount,
+        strategyDdThreshold,
       };
     });
   }, [visiblePatterns, periodFilteredTrades]);
+
+  const alertCount = useMemo(
+    () => patternProfiles.filter((p) => p.hasAlert).length,
+    [patternProfiles]
+  );
+
+  const displayedProfiles = useMemo(() => {
+    const filtered = alertsOnly ? patternProfiles.filter((p) => p.hasAlert) : patternProfiles;
+    if (sortBy === 'DEFAULT') return filtered;
+    const copy = [...filtered];
+    if (sortBy === 'MAX_DD') {
+      copy.sort((a, b) => Math.abs(b.metrics.maxDrawdown) - Math.abs(a.metrics.maxDrawdown));
+    } else if (sortBy === 'WORST_EXPECTANCY') {
+      copy.sort((a, b) => a.metrics.expectancy - b.metrics.expectancy);
+    } else if (sortBy === 'BEST_EXPECTANCY') {
+      copy.sort((a, b) => b.metrics.expectancy - a.metrics.expectancy);
+    } else if (sortBy === 'MOST_TRADES') {
+      copy.sort((a, b) => b.metrics.totalTrades - a.metrics.totalTrades);
+    }
+    return copy;
+  }, [patternProfiles, alertsOnly, sortBy]);
 
   return (
     <div className="flex flex-col gap-6 font-sans animate-fade-in">
@@ -105,6 +204,27 @@ export function RiskProfileView({ patterns = [], trades = [], isLoading = false,
             placeholder="Select Period"
             className="min-w-[165px]"
           />
+          <Dropdown
+            label="Sort"
+            value={sortBy}
+            onChange={setSortBy}
+            options={SORT_OPTIONS}
+            icon={ArrowUpDown}
+            placeholder="Default Order"
+            className="min-w-[175px]"
+          />
+          <button
+            type="button"
+            onClick={() => setAlertsOnly((v) => !v)}
+            className={`inline-flex h-10 items-center gap-1.5 px-3.5 rounded-full border text-xs font-semibold transition-colors cursor-pointer ${
+              alertsOnly
+                ? 'bg-loss-surface text-on-loss-surface border-loss/40'
+                : 'bg-card text-foreground border-border hover:bg-muted'
+            }`}
+          >
+            <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Alerts Only{alertCount > 0 ? ` (${alertCount})` : ''}</span>
+          </button>
         </div>
       </div>
 
@@ -112,6 +232,7 @@ export function RiskProfileView({ patterns = [], trades = [], isLoading = false,
         <DailyRiskGuardrailsCard
           trades={trades}
           patternProfiles={patternProfiles}
+          accountEquityUsdt={accountEquityUsdt}
           readOnly={readOnly}
         />
       )}
@@ -133,10 +254,12 @@ export function RiskProfileView({ patterns = [], trades = [], isLoading = false,
             Create a trading strategy in the Setups tab to monitor mathematical expectancy, drawdown, and risk streaks.
           </p>
         </div>
-      ) : patternProfiles.length === 0 ? (
+      ) : displayedProfiles.length === 0 ? (
         <div className="rounded-xl p-10 text-center flex flex-col items-center justify-center space-y-3 bg-card border border-border shadow-card">
           <p className="text-[15px] font-semibold text-foreground">
-            No matching risk profiles for the selected filter
+            {alertsOnly
+              ? 'No active risk alerts across matching setups'
+              : 'No matching risk profiles for the selected filter'}
           </p>
           <Button
             variant="secondary"
@@ -144,6 +267,8 @@ export function RiskProfileView({ patterns = [], trades = [], isLoading = false,
             onClick={() => {
               setSelectedStrategyId('ALL');
               setSelectedPeriod('ALL');
+              setSortBy('DEFAULT');
+              setAlertsOnly(false);
             }}
           >
             Reset Filters
@@ -151,13 +276,16 @@ export function RiskProfileView({ patterns = [], trades = [], isLoading = false,
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
-          {patternProfiles.map(({ pattern, metrics }) => {
+          {displayedProfiles.map(({
+            pattern,
+            metrics,
+            sparkline,
+            isNegativeExpectancy,
+            isStrategyDdAlert,
+            defaultRiskAmount,
+            strategyDdThreshold,
+          }) => {
             const isSmallSample = metrics.totalTrades < 10;
-            const isNegativeExpectancy = metrics.totalTrades >= 5 && metrics.expectancy < 0;
-            const defaultRiskAmount = Number(pattern.defaultRisk) || 100;
-            const strategyDdThreshold = defaultRiskAmount * 5;
-            const isStrategyDdAlert =
-              metrics.totalTrades >= 3 && Math.abs(metrics.maxDrawdown) >= strategyDdThreshold;
 
             const winProb = metrics.winRate / 100;
             const payoffRatio =
@@ -168,60 +296,94 @@ export function RiskProfileView({ patterns = [], trades = [], isLoading = false,
               metrics.totalTrades >= 5 && rawKelly > 0
                 ? Math.min(5, Math.max(0.25, rawKelly * 50))
                 : null;
-            const formattedDefaultRisk = `$${defaultRiskAmount.toLocaleString('en-US', {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })}`;
+            const halfKellyUsd =
+              halfKellyPct && accountEquityUsdt
+                ? (accountEquityUsdt * halfKellyPct) / 100
+                : null;
+            const sparkGradientId = `risk-spark-${pattern.id}`;
+            const sparkColor = metrics.netPnL >= 0 ? '#10B981' : '#EF4444';
+            const ddPct = strategyDdThreshold > 0
+              ? Math.min(100, (Math.abs(metrics.maxDrawdown) / strategyDdThreshold) * 100)
+              : 0;
+            const ddBarColor =
+              ddPct >= 100 ? 'bg-loss' : ddPct >= 75 ? 'bg-warning' : 'bg-profit';
+            const healthBadge = isStrategyDdAlert
+              ? { label: 'DD Alert', variant: 'loss' }
+              : isNegativeExpectancy
+              ? { label: 'Negative Edge', variant: 'loss' }
+              : isSmallSample
+              ? { label: 'Preliminary', variant: 'neutral' }
+              : { label: 'Healthy Edge', variant: 'profit' };
             const stopRule = pattern.stopLossRules || pattern.stopLossRule;
 
             return (
               <Card
                 key={pattern.id}
-                className={`h-full rounded-xl bg-card border border-border p-6 shadow-card flex flex-col justify-between gap-4 font-sans ${
+                className={`h-full rounded-xl bg-card border border-border p-6 shadow-card flex flex-col justify-between gap-4 font-sans transition-shadow hover:shadow-md ${
                   pattern.isArchived ? 'opacity-65 border-dashed' : ''
                 }`}
               >
                 <div className="flex flex-col gap-4">
                   {/* Card Header */}
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex flex-col gap-2">
-                      <h2 className="text-[22px] leading-[28px] tracking-[-0.015em] font-semibold text-foreground">
-                        {pattern.name}
-                      </h2>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[11px] leading-[14px] tracking-[0.03em] font-semibold px-3 py-1 rounded-full bg-muted text-muted-foreground uppercase">
-                          {pattern.category}
-                        </span>
-                        <span className="font-mono text-[11px] leading-[15px] font-medium px-3 py-1 rounded-full bg-muted text-foreground">
-                          {pattern.timeframe}
-                        </span>
-                        <Badge
-                          variant={pattern.direction === 'BULLISH' ? 'profit' : 'loss'}
-                          className="border-transparent px-3 py-1 text-[11px] leading-[14px] tracking-[0.03em] font-semibold"
-                        >
-                          {pattern.direction}
-                        </Badge>
-                        {pattern.isArchived && (
-                          <span className="text-[11px] leading-[14px] tracking-[0.03em] font-semibold px-3 py-1 rounded-full bg-muted text-muted-foreground uppercase">
-                            ARCHIVED
-                          </span>
+                  <div className="flex items-start justify-between gap-4 pb-3 border-b border-border/70">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <span className={`inline-flex items-center justify-center w-9 h-9 rounded-full shrink-0 mt-0.5 ${
+                        metrics.expectancy > 0
+                          ? 'bg-profit-surface text-profit-text'
+                          : metrics.expectancy < 0
+                          ? 'bg-loss-surface text-loss-text'
+                          : 'bg-muted text-foreground'
+                      }`}>
+                        {metrics.expectancy < 0 ? (
+                          <TrendingDown className="w-[18px] h-[18px]" aria-hidden="true" />
+                        ) : (
+                          <TrendingUp className="w-[18px] h-[18px]" aria-hidden="true" />
                         )}
+                      </span>
+                      <div className="flex flex-col gap-2 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h2 className="text-[20px] leading-[26px] tracking-[-0.015em] font-semibold text-foreground truncate">
+                            {pattern.name}
+                          </h2>
+                          <Badge variant={healthBadge.variant} className="text-[11px]">
+                            {healthBadge.label}
+                          </Badge>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[11px] leading-[14px] tracking-[0.03em] font-semibold px-2.5 py-0.5 rounded-full bg-muted text-muted-foreground uppercase">
+                            {pattern.category}
+                          </span>
+                          <span className="font-mono text-[11px] leading-[15px] font-medium px-2.5 py-0.5 rounded-full bg-muted text-foreground">
+                            {pattern.timeframe}
+                          </span>
+                          <Badge
+                            variant={pattern.direction === 'BULLISH' ? 'profit' : 'loss'}
+                            className="border-transparent px-2.5 py-0.5 text-[11px] leading-[14px] tracking-[0.03em] font-semibold"
+                          >
+                            {pattern.direction}
+                          </Badge>
+                          {pattern.isArchived && (
+                            <span className="text-[11px] leading-[14px] tracking-[0.03em] font-semibold px-2.5 py-0.5 rounded-full bg-muted text-muted-foreground uppercase">
+                              ARCHIVED
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
 
-                    <div className="text-right shrink-0">
-                      <span className="text-[11px] leading-[14px] tracking-[0.03em] font-semibold text-muted-foreground block">
+                    <div className="text-right shrink-0 rounded-lg bg-surface-low dark:bg-muted/70 border border-border/60 px-3 py-2">
+                      <span className="text-[10px] leading-[14px] tracking-[0.04em] font-semibold text-muted-foreground uppercase block">
                         Default Risk
                       </span>
-                      <span className="text-[18px] leading-[24px] tracking-[-0.01em] font-semibold text-foreground tabular-nums">
-                        {formattedDefaultRisk}
+                      <span className="text-[17px] leading-[22px] tracking-[-0.01em] font-semibold text-foreground tabular-nums">
+                        <AnimatedNumber value={defaultRiskAmount} formatter={formatCurrency} duration={550} />
                       </span>
                     </div>
                   </div>
 
                   {/* Warnings */}
                   {isSmallSample && (
-                    <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-md bg-surface-low dark:bg-muted border border-border">
+                    <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg bg-surface-low dark:bg-muted border border-border">
                       <AlertTriangle className="w-[18px] h-[18px] text-warning shrink-0" />
                       <span className="text-[13px] leading-[19px] text-muted-foreground tabular-nums">
                         Small sample size ({metrics.totalTrades} / 10 trades). Metrics are preliminary.
@@ -246,9 +408,9 @@ export function RiskProfileView({ patterns = [], trades = [], isLoading = false,
                   )}
 
                   {/* 3x2 Metrics Grid */}
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    <div className="rounded-md bg-surface-low dark:bg-muted p-3.5 flex flex-col gap-1">
-                      <span className="text-[11px] leading-[14px] tracking-[0.03em] font-semibold text-muted-foreground">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                    <div className="rounded-lg bg-surface-low dark:bg-muted/70 border border-border/60 p-3.5 flex flex-col gap-1">
+                      <span className="text-[10px] leading-[14px] tracking-[0.04em] font-semibold text-muted-foreground uppercase">
                         Expectancy / Trade
                       </span>
                       <span
@@ -260,79 +422,182 @@ export function RiskProfileView({ patterns = [], trades = [], isLoading = false,
                             : 'text-foreground'
                         }`}
                       >
-                        {formatCurrency(metrics.expectancy)}
+                        <AnimatedNumber value={metrics.expectancy} formatter={formatCurrency} duration={550} />
                       </span>
                     </div>
 
-                    <div className="rounded-md bg-surface-low dark:bg-muted p-3.5 flex flex-col gap-1">
-                      <span className="text-[11px] leading-[14px] tracking-[0.03em] font-semibold text-muted-foreground">
+                    <div className="rounded-lg bg-surface-low dark:bg-muted/70 border border-border/60 p-3.5 flex flex-col gap-1">
+                      <span className="text-[10px] leading-[14px] tracking-[0.04em] font-semibold text-muted-foreground uppercase">
                         Win Rate
                       </span>
                       <span className="text-[18px] leading-[24px] tracking-[-0.01em] font-semibold text-foreground tabular-nums">
-                        {formatPercent(metrics.winRate)}
+                        <AnimatedNumber value={metrics.winRate} formatter={formatPercent} duration={550} />
                       </span>
                     </div>
 
-                    <div className="rounded-md bg-surface-low dark:bg-muted p-3.5 flex flex-col gap-1">
-                      <span className="text-[11px] leading-[14px] tracking-[0.03em] font-semibold text-muted-foreground">
+                    <div className="rounded-lg bg-surface-low dark:bg-muted/70 border border-border/60 p-3.5 flex flex-col gap-1">
+                      <span className="text-[10px] leading-[14px] tracking-[0.04em] font-semibold text-muted-foreground uppercase">
                         Profit Factor
                       </span>
                       <span className="text-[18px] leading-[24px] tracking-[-0.01em] font-semibold text-foreground tabular-nums">
-                        {metrics.profitFactor === Infinity
-                          ? '∞'
-                          : metrics.profitFactor
-                          ? formatNumber(metrics.profitFactor)
-                          : '—'}
+                        {metrics.profitFactor === Infinity ? (
+                          '∞'
+                        ) : metrics.profitFactor ? (
+                          <AnimatedNumber value={metrics.profitFactor} formatter={formatNumber} duration={550} />
+                        ) : (
+                          '—'
+                        )}
                       </span>
                     </div>
 
-                    <div className="rounded-md bg-surface-low dark:bg-muted p-3.5 flex flex-col gap-1">
-                      <span className="text-[11px] leading-[14px] tracking-[0.03em] font-semibold text-muted-foreground">
+                    <div className="rounded-lg bg-surface-low dark:bg-muted/70 border border-border/60 p-3.5 flex flex-col gap-1">
+                      <span className="text-[10px] leading-[14px] tracking-[0.04em] font-semibold text-muted-foreground uppercase">
                         Avg R-Multiple
                       </span>
-                      <span className="text-[18px] leading-[24px] tracking-[-0.01em] font-semibold text-foreground tabular-nums">
-                        {formatRMultiple(metrics.averageR)}
+                      <span
+                        className={`text-[18px] leading-[24px] tracking-[-0.01em] font-semibold tabular-nums ${
+                          metrics.averageR > 0
+                            ? 'text-profit-text'
+                            : metrics.averageR < 0
+                            ? 'text-loss-text'
+                            : 'text-foreground'
+                        }`}
+                      >
+                        <AnimatedNumber value={metrics.averageR} formatter={formatRMultiple} duration={550} />
                       </span>
                     </div>
 
-                    <div className="rounded-md bg-surface-low dark:bg-muted p-3.5 flex flex-col gap-1">
-                      <span className="text-[11px] leading-[14px] tracking-[0.03em] font-semibold text-muted-foreground">
+                    <div className="rounded-lg bg-surface-low dark:bg-muted/70 border border-border/60 p-3.5 flex flex-col gap-1">
+                      <span className="text-[10px] leading-[14px] tracking-[0.04em] font-semibold text-muted-foreground uppercase">
                         Max Drawdown
                       </span>
                       <span className="text-[18px] leading-[24px] tracking-[-0.01em] font-semibold text-loss-text tabular-nums">
-                        {metrics.maxDrawdown ? formatCurrency(-Math.abs(metrics.maxDrawdown)) : '$0.00'}
+                        <AnimatedNumber
+                          value={metrics.maxDrawdown ? -Math.abs(metrics.maxDrawdown) : 0}
+                          formatter={formatCurrency}
+                          duration={550}
+                        />
                       </span>
                     </div>
 
-                    <div className="rounded-md bg-surface-low dark:bg-muted p-3.5 flex flex-col gap-1">
-                      <span className="text-[11px] leading-[14px] tracking-[0.03em] font-semibold text-muted-foreground">
-                        Losing Streak
+                    <div className="rounded-lg bg-surface-low dark:bg-muted/70 border border-border/60 p-3.5 flex flex-col gap-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[10px] leading-[14px] tracking-[0.04em] font-semibold text-muted-foreground uppercase">
+                          Losing Streak
+                        </span>
+                        {metrics.totalTrades > 0 && (
+                          <span
+                            className={`font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded-full tabular-nums ${
+                              metrics.currentLosingStreak >= 2
+                                ? 'bg-loss-surface text-on-loss-surface'
+                                : 'bg-muted text-muted-foreground'
+                            }`}
+                          >
+                            Now: {metrics.currentLosingStreak}L
+                          </span>
+                        )}
+                      </div>
+                      <span
+                        className={`text-[18px] leading-[24px] tracking-[-0.01em] font-semibold tabular-nums ${
+                          metrics.longestLosingStreak >= 4 ? 'text-loss-text' : 'text-foreground'
+                        }`}
+                      >
+                        <AnimatedNumber
+                          value={metrics.longestLosingStreak}
+                          formatter={(v) => `Max ${Math.round(v)}`}
+                          duration={550}
+                        />
                       </span>
-                      <span className="text-[18px] leading-[24px] tracking-[-0.01em] font-semibold text-foreground tabular-nums">
-                        {metrics.longestLosingStreak} trades
+                    </div>
+                  </div>
+
+                  {/* Mini Equity Sparkline */}
+                  {sparkline.length >= 2 && (
+                    <div className="rounded-lg bg-surface-low dark:bg-muted/50 border border-border/60 px-3.5 pt-2.5 pb-1.5 space-y-1">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="font-semibold text-muted-foreground uppercase tracking-[0.03em]">
+                          Equity Trajectory
+                        </span>
+                        <span className={`font-mono font-semibold tabular-nums ${metrics.netPnL >= 0 ? 'text-profit-text' : 'text-loss-text'}`}>
+                          {formatCurrency(metrics.netPnL)}
+                        </span>
+                      </div>
+                      <div className="h-14 w-full">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <AreaChart data={sparkline} margin={{ top: 4, right: 2, left: 2, bottom: 2 }}>
+                            <defs>
+                              <linearGradient id={sparkGradientId} x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="5%" stopColor={sparkColor} stopOpacity={0.28} />
+                                <stop offset="95%" stopColor={sparkColor} stopOpacity={0.0} />
+                              </linearGradient>
+                            </defs>
+                            <ReferenceLine y={0} stroke="var(--border)" strokeDasharray="2 2" />
+                            <Area
+                              type="monotone"
+                              dataKey="equity"
+                              stroke={sparkColor}
+                              strokeWidth={1.75}
+                              fill={`url(#${sparkGradientId})`}
+                              isAnimationActive={true}
+                              animationDuration={400}
+                            />
+                          </AreaChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* 5R Drawdown Budget Progress */}
+                  <div className="rounded-lg bg-surface-low dark:bg-muted/50 border border-border/60 px-3.5 py-2.5 space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-semibold text-muted-foreground uppercase tracking-[0.03em]">
+                        5R Drawdown Budget
                       </span>
+                      <span className="font-mono text-foreground tabular-nums">
+                        {formatCurrency(-Math.abs(metrics.maxDrawdown))} / {formatCurrency(-strategyDdThreshold)}
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all duration-500 ease-out ${ddBarColor}`}
+                        style={{ width: `${ddPct}%` }}
+                      />
                     </div>
                   </div>
                 </div>
 
                 {/* Safe Sizing & Entry / Stop Rules Footer */}
-                <div className="rounded-md bg-surface-low border border-border p-3.5 flex flex-col gap-2 text-[13px] leading-[19px] text-muted-foreground">
+                <div className="rounded-lg bg-surface-low dark:bg-muted/50 border border-border p-3.5 flex flex-col gap-2 text-[13px] leading-[19px] text-muted-foreground">
                   <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border text-xs">
                     <span>
                       <strong className="text-foreground">Safe Sizing (Half-Kelly):</strong>{' '}
-                      <span className="font-mono font-semibold text-foreground">
-                        {halfKellyPct ? `${halfKellyPct.toFixed(2)}% / trade` : 'Need 5+ trades & edge'}
+                      <span className="font-mono font-semibold text-foreground tabular-nums">
+                        {halfKellyPct
+                          ? `${halfKellyPct.toFixed(2)}% / trade${halfKellyUsd ? ` (~${formatCurrency(halfKellyUsd)})` : ''}`
+                          : 'Need 5+ trades & edge'}
                       </span>
                     </span>
-                    <span className="font-mono text-[11px] text-muted-foreground">
-                      5R DD Limit: {formatCurrency(-strategyDdThreshold)}
-                    </span>
+                    {onSelectStrategyAnalytics ? (
+                      <button
+                        type="button"
+                        onClick={() => onSelectStrategyAnalytics(pattern.id)}
+                        className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-primary hover:underline tabular-nums cursor-pointer"
+                        title="Open Analytics filtered by this strategy"
+                      >
+                        <span>{metrics.totalTrades} trades · Analytics</span>
+                        <ArrowUpRight className="w-3 h-3" aria-hidden="true" />
+                      </button>
+                    ) : (
+                      <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                        {metrics.totalTrades} trades recorded
+                      </span>
+                    )}
                   </div>
-                  <p>
+                  <p className="line-clamp-2">
                     <span className="font-semibold text-foreground">Entry:</span>{' '}
                     {pattern.entryRules || 'Not specified'}
                   </p>
-                  <p>
+                  <p className="line-clamp-2">
                     <span className="font-semibold text-foreground">Stop:</span>{' '}
                     {stopRule || 'Not specified'}
                   </p>

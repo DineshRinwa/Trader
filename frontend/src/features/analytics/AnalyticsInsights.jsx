@@ -20,6 +20,7 @@ import {
   AlertOctagon,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
+import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { ChartCardSkeleton, CardGridSkeleton } from '@/components/ui/Skeleton';
 import { tradeJournalService } from '@/services/tradeJournalService';
 import { calculatePerformanceMetrics } from '@/utils/calculations';
@@ -281,7 +282,7 @@ export function AnalyticsInsights({ trades = [], isLoading = false }) {
 
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-[11px] font-medium px-3 py-1 rounded-full bg-loss-surface text-on-loss-surface tabular-nums">
-              Max DD: {formatCurrency(-analytics.maxDrawdown)}
+              Max DD: <AnimatedNumber value={-analytics.maxDrawdown} formatter={formatCurrency} duration={550} />
             </span>
             <span className="font-mono text-[11px] font-medium px-3 py-1 rounded-full bg-profit-surface text-on-profit-surface tabular-nums">
               Win Streak: {analytics.maxWinStreak}
@@ -298,7 +299,7 @@ export function AnalyticsInsights({ trades = [], isLoading = false }) {
             <div>
               <span className="text-[11px] font-semibold text-muted-foreground uppercase">Gross P&amp;L (Before Fees)</span>
               <div className={`text-base font-mono font-semibold tabular-nums mt-0.5 ${analytics.grossPnL >= 0 ? 'text-profit-text' : 'text-loss-text'}`}>
-                {formatCurrency(analytics.grossPnL)}
+                <AnimatedNumber value={analytics.grossPnL} formatter={formatCurrency} duration={550} />
               </div>
             </div>
             <Receipt className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
@@ -307,7 +308,7 @@ export function AnalyticsInsights({ trades = [], isLoading = false }) {
             <div>
               <span className="text-[11px] font-semibold text-muted-foreground uppercase">Total Fees Paid</span>
               <div className="text-base font-mono font-semibold text-loss-text tabular-nums mt-0.5">
-                {formatCurrency(-analytics.totalFees)}
+                <AnimatedNumber value={-analytics.totalFees} formatter={formatCurrency} duration={550} />
               </div>
             </div>
             <span className="font-mono text-[11px] px-2 py-0.5 rounded-full bg-muted text-muted-foreground tabular-nums">
@@ -318,7 +319,7 @@ export function AnalyticsInsights({ trades = [], isLoading = false }) {
             <div>
               <span className="text-[11px] font-semibold text-muted-foreground uppercase">Net P&amp;L (After Fees)</span>
               <div className={`text-base font-mono font-semibold tabular-nums mt-0.5 ${analytics.netTotal >= 0 ? 'text-profit-text' : 'text-loss-text'}`}>
-                {formatCurrency(analytics.netTotal)}
+                <AnimatedNumber value={analytics.netTotal} formatter={formatCurrency} duration={550} />
               </div>
             </div>
             <Badge variant={analytics.netTotal >= 0 ? 'profit' : 'loss'}>
@@ -372,6 +373,7 @@ export function AnalyticsInsights({ trades = [], isLoading = false }) {
                   stroke="#EF4444"
                   strokeWidth={2}
                   fill="url(#drawdownGradient)"
+                  isAnimationActive={true}
                   animationDuration={350}
                 />
               </AreaChart>

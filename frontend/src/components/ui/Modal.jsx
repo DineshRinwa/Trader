@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { cn } from '@/utils/cn';
 
@@ -28,9 +29,9 @@ export function Modal({ isOpen, onClose, title, children, maxWidth = 'max-w-lg',
     };
   }, [isOpen]);
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in font-sans">
       <div
         className="fixed inset-0"
@@ -66,6 +67,7 @@ export function Modal({ isOpen, onClose, title, children, maxWidth = 'max-w-lg',
           {children}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

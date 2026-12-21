@@ -198,7 +198,7 @@ export function AnalyticsView({ trades = [], patterns = [], isLoading = false, h
                   }}
                 />
                 <ReferenceLine y={0} stroke="var(--border)" strokeDasharray="2 2" />
-                <Bar dataKey="netPnL" radius={[3, 3, 0, 0]} animationDuration={350}>
+                <Bar dataKey="netPnL" radius={[3, 3, 0, 0]} isAnimationActive={true} animationDuration={350}>
                   {chartData.map((entry, index) => (
                     <Cell
                       key={`cell-${index}`}
@@ -214,6 +214,7 @@ export function AnalyticsView({ trades = [], patterns = [], isLoading = false, h
                   strokeWidth={2}
                   fill="url(#analyticsEquityGradient)"
                   dot={{ r: 2.5, fill: '#10B981' }}
+                  isAnimationActive={true}
                   animationDuration={400}
                 />
               </ComposedChart>
@@ -284,7 +285,7 @@ export function AnalyticsView({ trades = [], patterns = [], isLoading = false, h
                   }}
                 />
                 <ReferenceLine y={0} stroke="var(--border)" strokeDasharray="2 2" />
-                <Bar dataKey="netPnL" radius={[3, 3, 0, 0]} animationDuration={350}>
+                <Bar dataKey="netPnL" radius={[3, 3, 0, 0]} isAnimationActive={true} animationDuration={350}>
                   {strategyChartData.map((entry, index) => (
                     <Cell
                       key={`strategy-cell-${index}`}

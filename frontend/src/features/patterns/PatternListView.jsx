@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { Modal } from '@/components/ui/Modal';
 import { CardGridSkeleton } from '@/components/ui/Skeleton';
+import { YouTubeThumbnailTrigger } from '@/components/ui/YouTubeVideo';
 import { calculateStrategyEdge } from '@/utils/calculations';
 import { formatCurrency } from '@/utils/formatters';
 import {
@@ -13,8 +13,6 @@ import {
   Layers,
   Plus,
   Pencil,
-  Trash2,
-  AlertTriangle,
   Search,
   ArrowUpRight,
   ExternalLink,
@@ -27,11 +25,9 @@ export function PatternListView({
   readOnly = false,
   onAddPattern,
   onEditPattern,
-  onDeletePattern,
   onToggleArchive,
   onSelectStrategyAnalytics,
 }) {
-  const [patternToDelete, setPatternToDelete] = useState(null);
   const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL' | 'ACTIVE' | 'ARCHIVED'
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -45,21 +41,6 @@ export function PatternListView({
     }
     return true;
   });
-
-  const handleDeleteClick = (pat) => {
-    setPatternToDelete(pat);
-  };
-
-  const confirmDelete = () => {
-    if (patternToDelete) {
-      onDeletePattern(patternToDelete.id);
-      setPatternToDelete(null);
-    }
-  };
-
-  const deleteModalTradeCount = patternToDelete
-    ? trades.filter((t) => t.patternId === patternToDelete.id).length
-    : 0;
 
   return (
     <div className="flex flex-col gap-6 font-sans animate-fade-in">
@@ -218,30 +199,6 @@ export function PatternListView({
                         )}
                       </div>
                     </div>
-
-                    {!readOnly && (
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => onEditPattern(pat)}
-                        title="Edit Strategy"
-                        aria-label={`Edit ${pat.name}`}
-                        className="w-8 h-8 rounded-full border border-border bg-surface-low dark:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted dark:hover:bg-surface-high transition-colors cursor-pointer"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteClick(pat)}
-                        title="Delete Strategy"
-                        aria-label={`Delete ${pat.name}`}
-                        className="w-8 h-8 rounded-full border border-loss/30 bg-loss-surface flex items-center justify-center text-on-loss-surface hover:opacity-90 transition-opacity cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                    )}
                   </div>
 
                   {/* Rules Summary Description */}
@@ -338,6 +295,14 @@ export function PatternListView({
                         <span className="text-profit-text font-semibold font-mono tabular-nums">{edge.rulesComplianceRate.toFixed(0)}% Rules Followed</span>
                       </div>
                     )}
+
+                    {pat.videoUrl && (
+                      <YouTubeThumbnailTrigger
+                        url={pat.videoUrl}
+                        title={pat.name}
+                        variant="thumbnail"
+                      />
+                    )}
                   </div>
                 </div>
 
@@ -395,14 +360,6 @@ export function PatternListView({
                       <Pencil className="w-3.5 h-3.5 shrink-0" />
                       <span>Edit</span>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteClick(pat)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-loss/30 bg-loss-surface text-on-loss-surface text-xs font-medium hover:opacity-90 transition-opacity cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                      <span>Delete</span>
-                    </button>
                   </div>
                   )}
                 </div>
@@ -410,74 +367,6 @@ export function PatternListView({
             );
           })}
         </div>
-      )}
-
-      {/* Delete Confirmation Modal */}
-      {patternToDelete && (
-        <Modal
-          isOpen={Boolean(patternToDelete)}
-          onClose={() => setPatternToDelete(null)}
-          title="Delete Strategy"
-          maxWidth="max-w-md"
-        >
-          <div className="space-y-4 font-sans">
-            {deleteModalTradeCount > 0 ? (
-              <div className="space-y-3">
-                <div className="p-4 rounded-md bg-surface-low dark:bg-muted border border-border text-foreground text-xs flex items-start gap-3">
-                  <AlertTriangle className="w-5 h-5 text-warning shrink-0 mt-0.5" />
-                  <div>
-                    <p className="text-base font-semibold text-foreground">Cannot Delete Strategy With Associated Trades</p>
-                    <p className="leading-relaxed text-muted-foreground mt-1">
-                      This strategy has <strong className="text-foreground font-mono">{deleteModalTradeCount} logged trades</strong> in your journal. Deleting it would orphan those trade records and corrupt your win rate calculations.
-                    </p>
-                    <p className="text-xs text-muted-foreground pt-1.5">
-                      <strong>Recommended:</strong> Click <strong>Archive</strong> instead to hide it from new trade entries while preserving your equity curve and history.
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
-                  <Button variant="secondary" size="sm" onClick={() => setPatternToDelete(null)}>
-                    Close
-                  </Button>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => {
-                      onToggleArchive(patternToDelete.id, false);
-                      setPatternToDelete(null);
-                    }}
-                    icon={Archive}
-                  >
-                    Archive Strategy
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <p className="text-sm text-foreground">
-                  Are you sure you want to permanently delete{' '}
-                  <strong className="text-foreground font-semibold">&quot;{patternToDelete.name}&quot;</strong>?
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  This setup has zero associated trades and will be permanently removed from your strategy library.
-                </p>
-                <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
-                  <Button variant="secondary" size="sm" onClick={() => setPatternToDelete(null)}>
-                    Cancel
-                  </Button>
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    onClick={confirmDelete}
-                    icon={Trash2}
-                  >
-                    Confirm Delete
-                  </Button>
-                </div>
-              </div>
-            )}
-          </div>
-        </Modal>
       )}
     </div>
   );

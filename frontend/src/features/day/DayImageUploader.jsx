@@ -1,29 +1,96 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ImagePlus, X, ExternalLink, Loader2 } from 'lucide-react';
+import { ImagePlus, X, ExternalLink } from 'lucide-react';
 import { driveService } from '@/services/driveService';
-import { Modal } from '@/components/ui/Modal';
+import { ImagePreviewModal } from '@/components/ui/ImagePreviewModal';
 
 export function getDriveImageUrl(fileId) {
   return `/api/v1/drive/stream/${encodeURIComponent(fileId)}`;
 }
 
+export function revokePendingPreviews(images = []) {
+  for (const img of images || []) {
+    if (img?.isPending && img?.previewUrl) {
+      URL.revokeObjectURL(img.previewUrl);
+    }
+  }
+}
+
+/**
+ * Uploads any pending local images to Google Drive and computes removed Drive file IDs.
+ * Call this only when the user actually saves the Note or Macro form.
+ */
+export async function commitDayImages({
+  images = [],
+  initialImages = [],
+  dateString,
+  sessionName,
+  subFolder = '',
+  prefix = 'IMG',
+}) {
+  const savedImages = [];
+  const baseTime = Date.now();
+  let uploadCounter = 0;
+
+  for (const img of images || []) {
+    if (img?.isPending && img?.file) {
+      const timeframeKey = `${prefix}_${savedImages.length + 1}_${baseTime + uploadCounter}`;
+      uploadCounter += 1;
+      const res = await driveService.uploadChart(dateString, timeframeKey, img.file, {
+        sessionName,
+        subFolder: subFolder || undefined,
+      });
+      savedImages.push({
+        fileId: res.fileId,
+        fileName: res.fileName,
+        folderPath: res.folderPath || '',
+      });
+    } else if (img?.fileId) {
+      savedImages.push({
+        fileId: img.fileId,
+        fileName: img.fileName || 'image.png',
+        folderPath: img.folderPath || '',
+      });
+    }
+  }
+
+  const keptIds = new Set(savedImages.map((img) => img.fileId));
+  const removedFileIds = (initialImages || [])
+    .map((img) => img?.fileId)
+    .filter((id) => id && !keptIds.has(id));
+
+  return { savedImages, removedFileIds };
+}
+
+export function cleanupRemovedDayImages(removedFileIds = []) {
+  for (const fileId of removedFileIds || []) {
+    driveService.deleteFile(fileId).catch((err) => {
+      console.warn('[DayImageUploader] Failed to delete removed file from Drive:', err);
+    });
+  }
+}
+
 export function DayImageThumbnails({ images = [], onRemove = null }) {
-  const [previewImg, setPreviewImg] = useState(null);
+  const [previewIndex, setPreviewIndex] = useState(null);
   if (!Array.isArray(images) || images.length === 0) return null;
+
+  const previewItems = images.map((img) => ({
+    ...img,
+    url: img?.isPending && img?.previewUrl ? img.previewUrl : getDriveImageUrl(img.fileId),
+  }));
 
   return (
     <>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
-        {images.map((img, idx) => {
-          const url = getDriveImageUrl(img.fileId);
+        {previewItems.map((img, idx) => {
+          const { url } = img;
           return (
             <div
-              key={`${img.fileId}-${idx}`}
+              key={`${img.fileId || img.id || idx}-${idx}`}
               className="group relative rounded-lg overflow-hidden border border-border bg-background aspect-video"
             >
               <button
                 type="button"
-                onClick={() => setPreviewImg({ ...img, url })}
+                onClick={() => setPreviewIndex(idx)}
                 className="block w-full h-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 title={img.fileName || 'Preview image'}
               >
@@ -34,19 +101,25 @@ export function DayImageThumbnails({ images = [], onRemove = null }) {
                   loading="lazy"
                 />
               </button>
-              <a
-                href={url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="absolute bottom-1 left-1 p-1 rounded bg-background/85 text-foreground opacity-0 group-hover:opacity-100 transition-opacity"
-                title="Open full image in new tab"
-              >
-                <ExternalLink className="w-3 h-3" />
-              </a>
+              {img.isPending ? (
+                <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-background/90 text-[10px] font-medium text-foreground border border-border">
+                  Pending
+                </span>
+              ) : (
+                <a
+                  href={url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="absolute bottom-1 left-1 p-1 rounded bg-background/85 text-foreground opacity-0 group-hover:opacity-100 transition-opacity"
+                  title="Open full image in new tab"
+                >
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              )}
               {onRemove && (
                 <button
                   type="button"
-                  onClick={() => onRemove(img.fileId)}
+                  onClick={() => onRemove(img, idx)}
                   className="absolute top-1 right-1 p-1 rounded-full bg-background/90 text-foreground hover:bg-loss-surface hover:text-loss-text border border-border cursor-pointer"
                   aria-label={`Remove ${img.fileName || 'image'}`}
                   title="Remove image"
@@ -59,48 +132,25 @@ export function DayImageThumbnails({ images = [], onRemove = null }) {
         })}
       </div>
 
-      <Modal
-        isOpen={Boolean(previewImg)}
-        onClose={() => setPreviewImg(null)}
-        title={previewImg?.fileName || 'Image Preview'}
-        maxWidth="max-w-4xl"
-      >
-        {previewImg && (
-          <div className="space-y-3">
-            <img
-              src={previewImg.url}
-              alt={previewImg.fileName || 'Preview'}
-              className="w-full max-h-[70vh] object-contain rounded-lg bg-background"
-            />
-            <div className="flex justify-end">
-              <a
-                href={previewImg.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
-              >
-                <ExternalLink className="w-3.5 h-3.5" />
-                Open in new tab
-              </a>
-            </div>
-          </div>
-        )}
-      </Modal>
+      <ImagePreviewModal
+        isOpen={previewIndex !== null}
+        onClose={() => setPreviewIndex(null)}
+        images={previewItems}
+        currentIndex={previewIndex ?? 0}
+        onChangeIndex={setPreviewIndex}
+        defaultTitle="Image Preview"
+      />
     </>
   );
 }
 
 export function DayImageUploader({
-  dateString,
   sessionName,
   subFolder = '',
-  prefix = 'IMG',
   images = [],
   onChange,
 }) {
   const [driveConnected, setDriveConnected] = useState(true);
-  const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState('');
   const inputRef = useRef(null);
 
   useEffect(() => {
@@ -113,43 +163,28 @@ export function DayImageUploader({
     };
   }, []);
 
-  const handleFilesSelected = async (e) => {
+  const handleFilesSelected = (e) => {
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
 
-    setUploading(true);
-    setUploadError('');
-    try {
-      const uploaded = [];
-      const baseTime = Date.now();
-      for (let i = 0; i < files.length; i += 1) {
-        const file = files[i];
-        const timeframeKey = `${prefix}_${images.length + i + 1}_${baseTime + i}`;
-        const res = await driveService.uploadChart(dateString, timeframeKey, file, {
-          sessionName,
-          subFolder: subFolder || undefined,
-        });
-        uploaded.push({
-          fileId: res.fileId,
-          fileName: res.fileName,
-          folderPath: res.folderPath || '',
-        });
-      }
-      onChange([...images, ...uploaded]);
-    } catch (err) {
-      setUploadError(err.message || 'Failed to upload image(s) to Google Drive.');
-    } finally {
-      setUploading(false);
-      if (inputRef.current) inputRef.current.value = '';
-    }
+    const baseTime = Date.now();
+    const pending = files.map((file, idx) => ({
+      id: `pending-${baseTime}-${idx}`,
+      file,
+      fileName: file.name,
+      previewUrl: URL.createObjectURL(file),
+      isPending: true,
+    }));
+
+    onChange([...images, ...pending]);
+    if (inputRef.current) inputRef.current.value = '';
   };
 
-  const handleRemove = (fileId) => {
-    onChange(images.filter((img) => img.fileId !== fileId));
-    // Best-effort cleanup of removed file on Google Drive
-    driveService.deleteFile(fileId).catch((err) => {
-      console.warn('[DayImageUploader] Failed to delete file from Drive:', err);
-    });
+  const handleRemove = (targetImg, targetIdx) => {
+    if (targetImg?.isPending && targetImg?.previewUrl) {
+      URL.revokeObjectURL(targetImg.previewUrl);
+    }
+    onChange(images.filter((_, idx) => idx !== targetIdx));
   };
 
   const driveFolderHint = subFolder ? `${sessionName} / ${subFolder}` : sessionName;
@@ -157,9 +192,14 @@ export function DayImageUploader({
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-          Images (Google Drive: {driveFolderHint})
-        </label>
+        <div>
+          <label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block">
+            Images (Google Drive: {driveFolderHint})
+          </label>
+          <span className="text-[10px] text-muted-foreground">
+            Selected images upload to Drive only when you click Save.
+          </span>
+        </div>
         <input
           ref={inputRef}
           type="file"
@@ -171,20 +211,11 @@ export function DayImageUploader({
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
-          disabled={uploading || !driveConnected}
+          disabled={!driveConnected}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border bg-background hover:bg-muted text-xs font-medium text-foreground transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {uploading ? (
-            <>
-              <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-              Uploading...
-            </>
-          ) : (
-            <>
-              <ImagePlus className="w-3.5 h-3.5" aria-hidden="true" />
-              Upload Images
-            </>
-          )}
+          <ImagePlus className="w-3.5 h-3.5" aria-hidden="true" />
+          Add Images
         </button>
       </div>
 
@@ -192,10 +223,6 @@ export function DayImageUploader({
         <p className="text-[11px] text-loss-text">
           Google Drive is not connected. Connect Google Drive in Settings to upload images.
         </p>
-      )}
-
-      {uploadError && (
-        <p className="text-[11px] text-loss-text">{uploadError}</p>
       )}
 
       <DayImageThumbnails images={images} onRemove={handleRemove} />

@@ -7,7 +7,13 @@ export function getTodayDateKey(date = new Date()) {
   return `${y}-${m}-${d}`;
 }
 
-export function evaluateGuardrailStatus(trades = [], patternProfiles = [], rules = null, todayKey = getTodayDateKey()) {
+export function evaluateGuardrailStatus(
+  trades = [],
+  patternProfiles = [],
+  rules = null,
+  todayKey = getTodayDateKey(),
+  livePositions = []
+) {
   const r = rules || {
     dailyMaxLoss: 150,
     maxTradesPerDay: 5,
@@ -24,9 +30,18 @@ export function evaluateGuardrailStatus(trades = [], patternProfiles = [], rules
       return ta - tb;
     });
 
-  const todayPnL = todayTrades.reduce((sum, t) => sum + (Number(t.netPnL) || 0), 0);
+  const realizedTodayPnL = todayTrades.reduce((sum, t) => sum + (Number(t.netPnL) || 0), 0);
+  const positionsArr = Array.isArray(livePositions) ? livePositions : [];
+  const liveUnrealizedPnL = positionsArr.reduce(
+    (sum, pos) => sum + (Number(pos?.unrealisedPnl ?? pos?.unrealizedPnl ?? 0) || 0),
+    0
+  );
+  const openPositionCount = positionsArr.length;
+  const closedTodayCount = todayTrades.length;
+
+  const todayPnL = realizedTodayPnL + liveUnrealizedPnL;
   const todayLoss = todayPnL < 0 ? Math.abs(todayPnL) : 0;
-  const todayCount = todayTrades.length;
+  const todayCount = closedTodayCount + openPositionCount;
 
   let trailingLosses = 0;
   for (let i = todayTrades.length - 1; i >= 0; i--) {
@@ -58,8 +73,12 @@ export function evaluateGuardrailStatus(trades = [], patternProfiles = [], rules
   return {
     todayKey,
     todayPnL,
+    realizedTodayPnL,
+    liveUnrealizedPnL,
     todayLoss,
     todayCount,
+    closedTodayCount,
+    openPositionCount,
     trailingLosses,
     maxStrategyDrawdown,
     lossRatio,

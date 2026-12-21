@@ -15,6 +15,7 @@ import { WinRateCurveCard } from '@/features/dashboard/WinRateCurveCard';
 import { CalendarView } from '@/features/calendar/CalendarView';
 import { LiveOrdersCard } from '@/features/dashboard/LiveOrdersCard';
 import { KpiOverview } from '@/features/dashboard/KpiOverview';
+import { GuardrailAlertBanner } from '@/features/risk/GuardrailAlertBanner';
 import { PatternFormModal } from '@/features/patterns/PatternFormModal';
 
 const AnalyticsView = lazy(() =>
@@ -621,6 +622,8 @@ function MainAppLayout() {
                   </Button>
                 </div>
               </section>
+
+              <GuardrailAlertBanner trades={trades} />
 
               <KpiOverview metrics={metrics} isLoading={isLoading} selectedPeriod={selectedPeriod} />
 

@@ -86,7 +86,7 @@ export function Dropdown({
           role="listbox"
           className={cn(
             'absolute top-full mt-1.5 z-50 rounded-lg border border-border bg-popover text-popover-foreground shadow-popover p-1.5 animate-scale-in outline-none',
-            isField ? 'w-full min-w-[12rem]' : 'min-w-[13rem] w-max max-w-[20rem]',
+            isField ? 'w-full' : 'min-w-[13rem] w-max max-w-[20rem]',
             align === 'right' ? 'right-0' : 'left-0',
             menuClassName
           )}

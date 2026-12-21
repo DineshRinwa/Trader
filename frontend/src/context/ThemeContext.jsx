@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { flushSync } from 'react-dom';
 
 const ThemeContext = createContext();
 
@@ -54,14 +55,59 @@ export function ThemeProvider({ children }) {
     setThemeState(resolved);
   }, []);
 
-  const toggleTheme = useCallback(() => {
-    setThemeState((prev) => {
+  const toggleTheme = useCallback((event) => {
+    const applyNextTheme = (prev) => {
       const next = prev === 'dark' ? 'light' : 'dark';
       try {
         localStorage.setItem(THEME_STORAGE_KEY, next);
       } catch {}
+      const root = document.documentElement;
+      if (next === 'dark') {
+        root.classList.add('dark');
+        root.classList.remove('light');
+      } else {
+        root.classList.remove('dark');
+        root.classList.add('light');
+      }
       return next;
+    };
+
+    if (typeof document === 'undefined' || typeof document.startViewTransition !== 'function') {
+      setThemeState(applyNextTheme);
+      return;
+    }
+
+    const rect = event?.currentTarget?.getBoundingClientRect?.();
+    const x = rect ? rect.left + rect.width / 2 : window.innerWidth - 40;
+    const y = rect ? rect.top + rect.height / 2 : 32;
+    const endRadius = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y)
+    );
+
+    const transition = document.startViewTransition(() => {
+      flushSync(() => {
+        setThemeState(applyNextTheme);
+      });
     });
+
+    transition.ready
+      .then(() => {
+        document.documentElement.animate(
+          {
+            clipPath: [
+              `circle(0px at ${x}px ${y}px)`,
+              `circle(${endRadius}px at ${x}px ${y}px)`,
+            ],
+          },
+          {
+            duration: 2200,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            pseudoElement: '::view-transition-new(root)',
+          }
+        );
+      })
+      .catch(() => {});
   }, []);
 
   return (

@@ -22,9 +22,17 @@ import { EmptyState } from '@/components/feedback/EmptyState';
 import { useToast } from '@/context/ToastContext';
 import { CalendarView } from '@/features/calendar/CalendarView';
 import { LabelTagInput } from '@/features/day/LabelTagInput';
-import { DayImageUploader, DayImageThumbnails } from '@/features/day/DayImageUploader';
+import {
+  DayImageUploader,
+  DayImageThumbnails,
+  commitDayImages,
+  cleanupRemovedDayImages,
+  revokePendingPreviews,
+} from '@/features/day/DayImageUploader';
+import { YouTubeThumbnailTrigger, YouTubeVideoInput } from '@/components/ui/YouTubeVideo';
 import { dayContextService } from '@/services/dayContextService';
 import { formatDate } from '@/utils/formatters';
+import { isValidYouTubeUrl } from '@/utils/youtube';
 
 const VOLATILITY_OPTIONS = [
   'Normal',
@@ -73,6 +81,8 @@ export function NotesMacroView({
   const [macroModalOpen, setMacroModalOpen] = useState(false);
 
   const [editingNoteId, setEditingNoteId] = useState(null);
+  const [initialNoteImages, setInitialNoteImages] = useState([]);
+  const [initialMacroImages, setInitialMacroImages] = useState([]);
   const [noteForm, setNoteForm] = useState({
     date: todayIso(),
     title: '',
@@ -80,6 +90,7 @@ export function NotesMacroView({
     content: '',
     labels: [],
     images: [],
+    videoUrl: '',
   });
   const [macroForm, setMacroForm] = useState({
     date: todayIso(),
@@ -89,6 +100,7 @@ export function NotesMacroView({
     summary: '',
     labels: [],
     images: [],
+    videoUrl: '',
   });
   const [saving, setSaving] = useState(false);
 
@@ -147,6 +159,7 @@ export function NotesMacroView({
 
   const openAddNote = () => {
     setEditingNoteId(null);
+    setInitialNoteImages([]);
     setNoteForm({
       date: selectedDate || todayIso(),
       title: '',
@@ -154,24 +167,36 @@ export function NotesMacroView({
       content: '',
       labels: [],
       images: [],
+      videoUrl: '',
     });
     setNoteModalOpen(true);
   };
 
   const openEditNote = (note) => {
+    const existingImages = Array.isArray(note.images) ? note.images : [];
     setEditingNoteId(note.id);
+    setInitialNoteImages(existingImages);
     setNoteForm({
       date: note.date || todayIso(),
       title: note.title || '',
       patternId: note.patternId || '',
       content: note.content || '',
       labels: Array.isArray(note.labels) ? note.labels : [],
-      images: Array.isArray(note.images) ? note.images : [],
+      images: existingImages,
+      videoUrl: note.videoUrl || '',
     });
     setNoteModalOpen(true);
   };
 
+  const closeNoteModal = () => {
+    if (saving) return;
+    revokePendingPreviews(noteForm.images);
+    setNoteModalOpen(false);
+  };
+
   const openAddMacro = (existingMacro = null) => {
+    const existingImages = Array.isArray(existingMacro?.images) ? existingMacro.images : [];
+    setInitialMacroImages(existingImages);
     setMacroForm({
       date: existingMacro?.date || selectedDate || todayIso(),
       event: existingMacro?.event || '',
@@ -179,9 +204,16 @@ export function NotesMacroView({
       session: existingMacro?.session || '',
       summary: existingMacro?.summary || '',
       labels: Array.isArray(existingMacro?.labels) ? existingMacro.labels : [],
-      images: Array.isArray(existingMacro?.images) ? existingMacro.images : [],
+      images: existingImages,
+      videoUrl: existingMacro?.videoUrl || '',
     });
     setMacroModalOpen(true);
+  };
+
+  const closeMacroModal = () => {
+    if (saving) return;
+    revokePendingPreviews(macroForm.images);
+    setMacroModalOpen(false);
   };
 
   const handleSaveNote = async (e) => {
@@ -190,15 +222,28 @@ export function NotesMacroView({
       toast.warning('Date, title, and note content are required.');
       return;
     }
+    if (!isValidYouTubeUrl(noteForm.videoUrl)) {
+      toast.warning('Please enter a valid YouTube video URL.');
+      return;
+    }
     setSaving(true);
     try {
+      const { savedImages, removedFileIds } = await commitDayImages({
+        images: noteForm.images,
+        initialImages: initialNoteImages,
+        dateString: noteForm.date || todayIso(),
+        sessionName: 'DAY_NOTES',
+        subFolder: buildNoteSubFolder(noteForm.title),
+        prefix: 'IMG',
+      });
       const payload = {
         date: noteForm.date,
         title: noteForm.title.trim(),
         content: noteForm.content.trim(),
         patternId: noteForm.patternId || null,
         labels: noteForm.labels,
-        images: noteForm.images,
+        images: savedImages,
+        videoUrl: noteForm.videoUrl?.trim() || null,
       };
       if (editingNoteId) {
         await dayContextService.updateNote(editingNoteId, payload);
@@ -207,6 +252,8 @@ export function NotesMacroView({
         await dayContextService.createNote(payload);
         toast.success('Note saved');
       }
+      cleanupRemovedDayImages(removedFileIds);
+      revokePendingPreviews(noteForm.images);
       setNoteModalOpen(false);
       await loadData();
     } catch (err) {
@@ -236,16 +283,30 @@ export function NotesMacroView({
       toast.warning('Date is required.');
       return;
     }
+    if (!isValidYouTubeUrl(macroForm.videoUrl)) {
+      toast.warning('Please enter a valid YouTube video URL.');
+      return;
+    }
     setSaving(true);
     try {
+      const { savedImages, removedFileIds } = await commitDayImages({
+        images: macroForm.images,
+        initialImages: initialMacroImages,
+        dateString: macroForm.date || todayIso(),
+        sessionName: 'MACRO_CONTEXT',
+        prefix: 'MACRO',
+      });
       await dayContextService.upsertMacro(macroForm.date, {
         event: macroForm.event,
         volatility: macroForm.volatility,
         session: macroForm.session,
         summary: macroForm.summary,
         labels: macroForm.labels,
-        images: macroForm.images,
+        images: savedImages,
+        videoUrl: macroForm.videoUrl?.trim() || null,
       });
+      cleanupRemovedDayImages(removedFileIds);
+      revokePendingPreviews(macroForm.images);
       toast.success('Macro context saved');
       setMacroModalOpen(false);
       await loadData();
@@ -467,6 +528,14 @@ export function NotesMacroView({
                       )}
 
                       <DayImageThumbnails images={note.images || []} />
+
+                      {note.videoUrl && (
+                        <YouTubeThumbnailTrigger
+                          url={note.videoUrl}
+                          title={note.title || 'Note Video'}
+                          variant="thumbnail"
+                        />
+                      )}
                     </Card>
                   );
                 })}
@@ -547,6 +616,14 @@ export function NotesMacroView({
                     )}
 
                     <DayImageThumbnails images={macro.images || []} />
+
+                    {macro.videoUrl && (
+                      <YouTubeThumbnailTrigger
+                        url={macro.videoUrl}
+                        title={macro.event || `Macro Context (${macro.date})`}
+                        variant="thumbnail"
+                      />
+                    )}
                   </Card>
                 ))}
               </div>
@@ -570,7 +647,7 @@ export function NotesMacroView({
       {/* 2. Add / Edit Note Modal */}
       <Modal
         isOpen={noteModalOpen}
-        onClose={() => setNoteModalOpen(false)}
+        onClose={closeNoteModal}
         title={editingNoteId ? 'Edit Note' : 'Add Note'}
         maxWidth="max-w-2xl"
       >
@@ -623,16 +700,20 @@ export function NotesMacroView({
           </div>
 
           <DayImageUploader
-            dateString={noteForm.date || todayIso()}
             sessionName="DAY_NOTES"
             subFolder={buildNoteSubFolder(noteForm.title)}
-            prefix="IMG"
             images={noteForm.images}
             onChange={(images) => setNoteForm((prev) => ({ ...prev, images }))}
           />
 
+          <YouTubeVideoInput
+            value={noteForm.videoUrl}
+            onChange={(val) => setNoteForm((prev) => ({ ...prev, videoUrl: val }))}
+            className="h-9 text-xs"
+          />
+
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
-            <Button type="button" variant="outline" size="sm" onClick={() => setNoteModalOpen(false)} disabled={saving}>
+            <Button type="button" variant="outline" size="sm" onClick={closeNoteModal} disabled={saving}>
               Cancel
             </Button>
             <Button type="submit" size="sm" icon={Check} isLoading={saving}>
@@ -645,7 +726,7 @@ export function NotesMacroView({
       {/* 3. Add / Edit Macro Modal */}
       <Modal
         isOpen={macroModalOpen}
-        onClose={() => setMacroModalOpen(false)}
+        onClose={closeMacroModal}
         title="Macro Context"
         maxWidth="max-w-2xl"
       >
@@ -711,15 +792,19 @@ export function NotesMacroView({
           </div>
 
           <DayImageUploader
-            dateString={macroForm.date || todayIso()}
             sessionName="MACRO_CONTEXT"
-            prefix="MACRO"
             images={macroForm.images}
             onChange={(images) => setMacroForm((prev) => ({ ...prev, images }))}
           />
 
+          <YouTubeVideoInput
+            value={macroForm.videoUrl}
+            onChange={(val) => setMacroForm((prev) => ({ ...prev, videoUrl: val }))}
+            className="h-9 text-xs"
+          />
+
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
-            <Button type="button" variant="outline" size="sm" onClick={() => setMacroModalOpen(false)} disabled={saving}>
+            <Button type="button" variant="outline" size="sm" onClick={closeMacroModal} disabled={saving}>
               Cancel
             </Button>
             <Button type="submit" size="sm" icon={Check} isLoading={saving}>

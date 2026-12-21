@@ -3,15 +3,22 @@ import { bybitService } from '@/services/bybitService';
 import { driveService } from '@/services/driveService';
 import { tradeJournalService } from '@/services/tradeJournalService';
 import { formatCurrency } from '@/utils/formatters';
-import { StageImageUploader } from '@/features/journal/StageImageUploader';
+import {
+  StageImageUploader,
+  commitStageImages,
+  cleanupRemovedStageImages,
+  revokeStagePendingPreviews,
+} from '@/features/journal/StageImageUploader';
 import { PositionSizeCalculator } from '@/features/journal/PositionSizeCalculator';
 import { JournalReportView } from '@/features/journal/JournalReportView';
+import { GuardrailAlertBanner } from '@/features/risk/GuardrailAlertBanner';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Input, Textarea } from '@/components/ui/Input';
 import { Dropdown } from '@/components/ui/Dropdown';
 import { DatePicker } from '@/components/ui/DatePicker';
+import { Modal } from '@/components/ui/Modal';
 import { TableRowsSkeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/context/ToastContext';
 import {
@@ -384,16 +391,49 @@ export function TradeJournalView({
       const tradeKey = `TRADE:${t.id}`;
       const side = normalizeSide(t.direction || t.side);
       const sym = String(t.symbol || '').toUpperCase();
+      const openMs = Number(t.openTime || 0);
       const closedMs = Number(t.closedTime || 0) || (t.dateClosed ? new Date(`${t.dateClosed}T23:59:59`).getTime() : Date.now());
-      const matched =
-        savedJournals.find((j) => j.orderKey === tradeKey || (t.id && j.tradeId === t.id)) ||
-        savedJournals.find((j) => {
-          if (j.tradeId || liveOrderKeys.has(j.orderKey) || claimedKeys.has(j.orderKey)) return false;
-          if (String(j.symbol || '').toUpperCase() !== sym || normalizeSide(j.side) !== side) return false;
-          if (j.status !== 'PRE_TRADE' && j.status !== 'MONITORING') return false;
+
+      const isEligiblePreJournal = (j) => {
+        if (j.tradeId || liveOrderKeys.has(j.orderKey) || claimedKeys.has(j.orderKey)) return false;
+        if (String(j.symbol || '').toUpperCase() !== sym || normalizeSide(j.side) !== side) return false;
+        return j.status === 'PRE_TRADE' || j.status === 'MONITORING';
+      };
+
+      let matched = savedJournals.find(
+        (j) =>
+          j.orderKey === tradeKey ||
+          (t.id && j.tradeId === t.id) ||
+          (t.externalId && j.bybitOrderId === t.externalId)
+      );
+
+      if (!matched && openMs > 0) {
+        let bestDiff = Infinity;
+        for (const j of savedJournals) {
+          if (!isEligiblePreJournal(j)) continue;
+          const parts = String(j.orderKey || '').split(':');
+          const keyTs = parts.length >= 4 ? Number(parts[parts.length - 1]) : NaN;
+          const jTs = Number.isFinite(keyTs) && keyTs > 1e11
+            ? keyTs
+            : j.createdAt
+            ? new Date(j.createdAt).getTime()
+            : NaN;
+          if (!Number.isFinite(jTs)) continue;
+          const diff = Math.abs(jTs - openMs);
+          if (diff <= 120000 && diff < bestDiff) {
+            bestDiff = diff;
+            matched = j;
+          }
+        }
+      }
+
+      if (!matched) {
+        matched = savedJournals.find((j) => {
+          if (!isEligiblePreJournal(j)) return false;
           const jCreatedMs = j.createdAt ? new Date(j.createdAt).getTime() : 0;
           return !jCreatedMs || jCreatedMs <= closedMs + 60000;
         });
+      }
       if (matched?.orderKey) {
         claimedKeys.add(matched.orderKey);
       }
@@ -514,6 +554,22 @@ export function TradeJournalView({
       ? filledQueue
       : viewQueue;
 
+  const patternNameMap = useMemo(() => {
+    const map = new Map();
+    for (const p of patterns) {
+      map.set(p.id, String(p.name || '').toUpperCase());
+    }
+    return map;
+  }, [patterns]);
+
+  const journalByOrderKey = useMemo(() => {
+    const map = new Map();
+    for (const j of savedJournals) {
+      if (j.orderKey) map.set(j.orderKey, j);
+    }
+    return map;
+  }, [savedJournals]);
+
   const displayedQueue = useMemo(() => {
     if (subPage === 'LIVE') return activeQueue;
 
@@ -531,7 +587,25 @@ export function TradeJournalView({
 
     return activeQueue
       .filter((item) => {
-        if (q && !String(item.symbol || '').toUpperCase().includes(q)) return false;
+        if (q) {
+          const j = journalByOrderKey.get(item.orderKey);
+          const patId = item.raw?.patternId || j?.patternId;
+          const stratName = patId ? patternNameMap.get(patId) || '' : '';
+          const haystack = [
+            item.symbol,
+            stratName,
+            ...(Array.isArray(j?.mistakeTags) ? j.mistakeTags : []),
+            j?.entryReason,
+            j?.slReason,
+            j?.mistakes,
+            j?.bestExecution,
+            j?.nextTimeImprovement,
+          ]
+            .filter(Boolean)
+            .join(' ')
+            .toUpperCase();
+          if (!haystack.includes(q)) return false;
+        }
         if (subPage === 'COMPLETED' && reviewFilter !== 'ALL') {
           const isReviewed = String(item.badgeText || '').includes('Reviewed');
           if (reviewFilter === 'REVIEWED' && !isReviewed) return false;
@@ -544,10 +618,64 @@ export function TradeJournalView({
         return true;
       })
       .sort((a, b) => getQueueTimestamp(b) - getQueueTimestamp(a));
-  }, [activeQueue, subPage, searchQuery, reviewFilter, datePreset, customStartDate, customEndDate]);
+  }, [
+    activeQueue,
+    subPage,
+    searchQuery,
+    reviewFilter,
+    datePreset,
+    customStartDate,
+    customEndDate,
+    journalByOrderKey,
+    patternNameMap,
+  ]);
+
+  const initialImagesRef = useRef({ preImages: [], slImages: [], tpImages: [] });
+  const [pendingSwitchTarget, setPendingSwitchTarget] = useState(null);
+
+  const hasUnsavedChanges = useMemo(() => {
+    if (readOnly || !activeKey) return false;
+    if (savedBaselineRef.current) {
+      return JSON.stringify(formData) !== savedBaselineRef.current;
+    }
+    return Boolean(
+      formData.patternId ||
+        formData.entryReason?.trim() ||
+        formData.marketCondition?.trim() ||
+        formData.coinCondition?.trim() ||
+        formData.plannedExit?.trim() ||
+        formData.prePsychology?.trim() ||
+        formData.volumeCondition?.trim() ||
+        formData.slReason?.trim() ||
+        formData.exitMarketCondition?.trim() ||
+        formData.liqHit?.trim() ||
+        formData.postPsychology?.trim() ||
+        formData.mistakes?.trim() ||
+        formData.bestExecution?.trim() ||
+        formData.nextTimeImprovement?.trim() ||
+        (formData.preImages?.length || 0) > 0 ||
+        (formData.slImages?.length || 0) > 0 ||
+        (formData.tpImages?.length || 0) > 0 ||
+        (formData.mistakeTags?.length || 0) > 0
+    );
+  }, [readOnly, activeKey, formData]);
+
+  useEffect(() => {
+    if (!hasUnsavedChanges) return undefined;
+    const handleBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [hasUnsavedChanges]);
 
   const selectByKey = useCallback(
     (key, fallbackItem = null, targetSubPage = subPage) => {
+      setFormData((prev) => {
+        revokeStagePendingPreviews(prev);
+        return prev;
+      });
       const existing = findMatchingJournal(key, fallbackItem, savedJournals);
       const resolvedKey = existing?.orderKey || key;
       setActiveKey(resolvedKey);
@@ -587,11 +715,17 @@ export function TradeJournalView({
           followedPlan: typeof existing.followedPlan === 'boolean' ? existing.followedPlan : null,
         };
         savedBaselineRef.current = JSON.stringify(nextForm);
+        initialImagesRef.current = {
+          preImages: nextForm.preImages,
+          slImages: nextForm.slImages,
+          tpImages: nextForm.tpImages,
+        };
         setFormData(nextForm);
         return;
       }
 
       savedBaselineRef.current = null;
+      initialImagesRef.current = { preImages: [], slImages: [], tpImages: [] };
 
       if (fallbackItem) {
         const defaultStatus =
@@ -762,11 +896,42 @@ export function TradeJournalView({
     const wasAlreadySaved = Boolean(savedBaselineRef.current);
     setIsSaving(true);
     try {
+      const initialImgs = initialImagesRef.current || { preImages: [], slImages: [], tpImages: [] };
+      const [preRes, slRes, tpRes] = await Promise.all([
+        commitStageImages({
+          images: formData.preImages,
+          initialImages: initialImgs.preImages,
+          stageKey: 'PRE',
+          orderKey: activeKey,
+        }),
+        commitStageImages({
+          images: formData.slImages,
+          initialImages: initialImgs.slImages,
+          stageKey: 'SL',
+          orderKey: activeKey,
+        }),
+        commitStageImages({
+          images: formData.tpImages,
+          initialImages: initialImgs.tpImages,
+          stageKey: 'TP',
+          orderKey: activeKey,
+        }),
+      ]);
+
       const saved = await tradeJournalService.upsertByOrderKey(activeKey, {
         ...formData,
+        preImages: preRes.savedImages,
+        slImages: slRes.savedImages,
+        tpImages: tpRes.savedImages,
         symbol: formData.symbol.trim().toUpperCase(),
         patternId: formData.patternId || null,
       });
+      cleanupRemovedStageImages([
+        ...preRes.removedFileIds,
+        ...slRes.removedFileIds,
+        ...tpRes.removedFileIds,
+      ]);
+      revokeStagePendingPreviews(formData);
       setSavedJournals((prev) => {
         const exists = prev.some((item) => item.orderKey === saved.orderKey);
         return exists
@@ -774,8 +939,19 @@ export function TradeJournalView({
           : [saved, ...prev];
       });
       setActiveKey(saved.orderKey);
-      const nextForm = { ...formData, ...saved };
+      const nextForm = {
+        ...formData,
+        ...saved,
+        preImages: Array.isArray(saved.preImages) ? saved.preImages : preRes.savedImages,
+        slImages: Array.isArray(saved.slImages) ? saved.slImages : slRes.savedImages,
+        tpImages: Array.isArray(saved.tpImages) ? saved.tpImages : tpRes.savedImages,
+      };
       savedBaselineRef.current = JSON.stringify(nextForm);
+      initialImagesRef.current = {
+        preImages: nextForm.preImages,
+        slImages: nextForm.slImages,
+        tpImages: nextForm.tpImages,
+      };
       setFormData(nextForm);
       onJournalSaved?.();
       toast.success(wasAlreadySaved ? 'Trade journal updated.' : 'Trade journal saved to database.');
@@ -813,6 +989,20 @@ export function TradeJournalView({
     } finally {
       setIsDeleting(false);
     }
+  };
+
+  const selectedPattern = useMemo(
+    () => patterns.find((p) => p.id === formData.patternId) || null,
+    [patterns, formData.patternId]
+  );
+
+  const handleQueueItemClick = (item) => {
+    if (item.orderKey === activeKey) return;
+    if (hasUnsavedChanges) {
+      setPendingSwitchTarget({ key: item.orderKey, raw: item.raw, targetSubPage: subPage });
+      return;
+    }
+    selectByKey(item.orderKey, item.raw, subPage);
   };
 
   const patternOptions = useMemo(
@@ -991,8 +1181,8 @@ export function TradeJournalView({
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search coin (e.g. BTC, ETH, SOL)..."
-                  aria-label="Search by coin symbol"
+                  placeholder="Search coin, strategy, tag, or notes..."
+                  aria-label="Search by coin, strategy, tag, or notes"
                   className="h-9 pl-9 pr-8 rounded-full text-xs"
                 />
                 {searchQuery && (
@@ -1106,7 +1296,7 @@ export function TradeJournalView({
                   <button
                     key={item.rowKey || item.orderKey}
                     type="button"
-                    onClick={() => selectByKey(item.orderKey, item.raw, subPage)}
+                    onClick={() => handleQueueItemClick(item)}
                     className={`w-full text-left p-3.5 rounded-md border transition-colors cursor-pointer ${
                       isSelected
                         ? 'bg-primary text-primary-foreground border-primary'
@@ -1171,6 +1361,7 @@ export function TradeJournalView({
           </div>
         ) : (
         <form onSubmit={handleSave} className="lg:col-span-8 flex flex-col gap-5">
+          {subPage === 'LIVE' && <GuardrailAlertBanner trades={trades} />}
           {/* Read-Only Exchange Header Card */}
           <Card className="p-6 space-y-4 shadow-card">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-border">
@@ -1535,10 +1726,10 @@ export function TradeJournalView({
                     type="button"
                     disabled={readOnly}
                     onClick={() => setField('followedPlan', formData.followedPlan === true ? null : true)}
-                    className={`rounded text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`rounded text-xs font-semibold border transition-colors cursor-pointer ${
                       formData.followedPlan === true
-                        ? 'bg-profit-surface text-on-profit-surface'
-                        : 'text-muted-foreground hover:text-foreground'
+                        ? 'bg-profit-surface text-on-profit-surface border-profit/35'
+                        : 'border-transparent text-muted-foreground hover:text-foreground'
                     }`}
                   >
                     Yes
@@ -1547,10 +1738,10 @@ export function TradeJournalView({
                     type="button"
                     disabled={readOnly}
                     onClick={() => setField('followedPlan', formData.followedPlan === false ? null : false)}
-                    className={`rounded text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`rounded text-xs font-semibold border transition-colors cursor-pointer ${
                       formData.followedPlan === false
-                        ? 'bg-loss-surface text-on-loss-surface'
-                        : 'text-muted-foreground hover:text-foreground'
+                        ? 'bg-loss-surface text-on-loss-surface border-loss/35'
+                        : 'border-transparent text-muted-foreground hover:text-foreground'
                     }`}
                   >
                     No
@@ -1558,14 +1749,45 @@ export function TradeJournalView({
                 </div>
               </div>
             </div>
+
+            {selectedPattern && (selectedPattern.entryRules || selectedPattern.stopLossRule || selectedPattern.stopLossRules || selectedPattern.targetRule) && (
+              <div className="rounded-lg border border-border bg-surface-low dark:bg-muted/60 p-3.5 space-y-1.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-border/70">
+                  <span className="font-semibold text-foreground">
+                    Setup Rules · {selectedPattern.name}
+                  </span>
+                  <span className="font-mono text-[11px] text-muted-foreground">
+                    {selectedPattern.timeframe} · {selectedPattern.direction}
+                  </span>
+                </div>
+                {selectedPattern.entryRules && (
+                  <p className="text-muted-foreground leading-relaxed">
+                    <span className="font-semibold text-foreground">Entry:</span> {selectedPattern.entryRules}
+                  </p>
+                )}
+                {(selectedPattern.stopLossRule || selectedPattern.stopLossRules) && (
+                  <p className="text-muted-foreground leading-relaxed">
+                    <span className="font-semibold text-foreground">Stop Loss:</span>{' '}
+                    {selectedPattern.stopLossRule || selectedPattern.stopLossRules}
+                  </p>
+                )}
+                {selectedPattern.targetRule && (
+                  <p className="text-muted-foreground leading-relaxed">
+                    <span className="font-semibold text-foreground">Target:</span> {selectedPattern.targetRule}
+                  </p>
+                )}
+              </div>
+            )}
           </Card>
 
           {subPage === 'LIVE' && !readOnly && (
             <PositionSizeCalculator
+              side={formData.side}
               entryPrice={formData.entryPrice}
               stopLoss={formData.stopLoss}
               takeProfit={formData.takeProfit}
               leverage={activeLivePosition?.leverage || 1}
+              liveQty={activeLivePosition?.size ?? activeLimitOrder?.qty ?? ''}
             />
           )}
 
@@ -1866,6 +2088,43 @@ export function TradeJournalView({
         </form>
         )}
       </div>
+
+      <Modal
+        isOpen={Boolean(pendingSwitchTarget)}
+        onClose={() => setPendingSwitchTarget(null)}
+        title="Unsaved Journal Changes"
+        maxWidth="max-w-md"
+      >
+        <div className="space-y-4 font-sans">
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            You have unsaved notes or pending chart images on this trade. Switching trades will discard those unsaved changes.
+          </p>
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setPendingSwitchTarget(null)}
+            >
+              Stay &amp; Save
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                const target = pendingSwitchTarget;
+                setPendingSwitchTarget(null);
+                if (target) {
+                  selectByKey(target.key, target.raw, target.targetSubPage);
+                }
+              }}
+            >
+              Discard &amp; Switch
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

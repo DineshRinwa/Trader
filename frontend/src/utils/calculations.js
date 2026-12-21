@@ -65,6 +65,7 @@ export function calculatePerformanceMetrics(trades = []) {
       averageR: 0,
       maxDrawdown: 0,
       longestLosingStreak: 0,
+      currentLosingStreak: 0,
     };
   }
 
@@ -85,7 +86,11 @@ export function calculatePerformanceMetrics(trades = []) {
   let longestLosingStreak = 0;
 
   // Ensure trades are sorted in ascending date order for streaks and drawdown
-  const sortedTrades = [...trades].sort((a, b) => new Date(a.dateClosed) - new Date(b.dateClosed));
+  const sortedTrades = [...trades].sort((a, b) => {
+    const dateDiff = new Date(a.dateClosed) - new Date(b.dateClosed);
+    if (dateDiff !== 0) return dateDiff;
+    return String(a.closedTime || a.createdAt || '').localeCompare(String(b.closedTime || b.createdAt || ''));
+  });
   const tradesMissingR = [];
 
   for (const trade of sortedTrades) {
@@ -179,6 +184,7 @@ export function calculatePerformanceMetrics(trades = []) {
     oneRBaseline,
     maxDrawdown: maxDrawdown.toNumber(),
     longestLosingStreak,
+    currentLosingStreak,
   };
 }
 

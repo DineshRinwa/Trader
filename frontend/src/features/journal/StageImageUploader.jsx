@@ -1,9 +1,9 @@
 import React, { useRef, useState } from 'react';
 import { driveService } from '@/services/driveService';
-import { Modal } from '@/components/ui/Modal';
+import { ImagePreviewModal } from '@/components/ui/ImagePreviewModal';
 import { Button } from '@/components/ui/Button';
 import { AlertBanner } from '@/components/feedback/AlertBanner';
-import { ImagePlus, Trash2, Maximize2, Loader2, Link2 } from 'lucide-react';
+import { ImagePlus, Trash2, Maximize2, Link2 } from 'lucide-react';
 
 const STAGE_FOLDER_MAP = {
   PRE: 'PRE_TRADE',
@@ -11,20 +11,85 @@ const STAGE_FOLDER_MAP = {
   TP: 'POST_TRADE_TP',
 };
 
+export function revokeStagePendingPreviews(formData) {
+  if (!formData) return;
+  for (const field of ['preImages', 'slImages', 'tpImages']) {
+    for (const img of formData[field] || []) {
+      if (img?.isPending && img?.url) {
+        URL.revokeObjectURL(img.url);
+      }
+    }
+  }
+}
+
+/**
+ * Uploads any pending local stage images to Google Drive and computes removed Drive file IDs.
+ * Call this only when the user clicks Save Trade Journal.
+ */
+export async function commitStageImages({
+  images = [],
+  initialImages = [],
+  stageKey,
+  orderKey,
+}) {
+  const savedImages = [];
+  const today = new Date().toISOString().split('T')[0];
+  const stageSubFolder = STAGE_FOLDER_MAP[stageKey] || stageKey;
+  const baseTime = Date.now();
+  let uploadCounter = 0;
+
+  for (const img of images || []) {
+    if (img?.isPending && img?.file) {
+      const res = await driveService.uploadChart(today, `${stageKey}_${baseTime}_${uploadCounter}`, img.file, {
+        sessionName: orderKey || 'TradeJournal',
+        subFolder: stageSubFolder,
+      });
+      uploadCounter += 1;
+      const uploadedFile = res?.data || res;
+      const driveFileId = uploadedFile?.fileId || uploadedFile?.id;
+      if (!driveFileId && !uploadedFile?.streamUrl) {
+        throw new Error(`Google Drive upload failed for ${img.name || img.file.name}`);
+      }
+      savedImages.push({
+        id: `${baseTime}-${uploadCounter}-${Math.random().toString(36).slice(2, 6)}`,
+        fileId: driveFileId || null,
+        url: uploadedFile.streamUrl || `/api/v1/drive/stream/${driveFileId}`,
+        name: img.name || img.file.name,
+        uploadedAt: new Date().toISOString(),
+      });
+    } else if (img) {
+      savedImages.push(img);
+    }
+  }
+
+  const keptIds = new Set(savedImages.map((img) => img?.fileId).filter(Boolean));
+  const removedFileIds = (initialImages || [])
+    .map((img) => img?.fileId)
+    .filter((id) => id && !keptIds.has(id));
+
+  return { savedImages, removedFileIds };
+}
+
+export function cleanupRemovedStageImages(removedFileIds = []) {
+  for (const fileId of removedFileIds || []) {
+    driveService.deleteFile(fileId).catch((err) => {
+      console.warn('[StageImageUploader] Failed to delete removed file from Drive:', err);
+    });
+  }
+}
+
 export function StageImageUploader({
   stageKey,
   title,
   images = [],
   onChange,
-  orderKey,
   driveConnected = false,
   readOnly = false,
 }) {
   const inputRef = useRef(null);
-  const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState(null);
   const [authExpired, setAuthExpired] = useState(false);
-  const [previewImg, setPreviewImg] = useState(null);
+  const [previewIndex, setPreviewIndex] = useState(null);
   const isDriveReady = driveConnected && !authExpired;
 
   const handleConnectDrive = async () => {
@@ -36,7 +101,7 @@ export function StageImageUploader({
     }
   };
 
-  const handleFiles = async (fileList) => {
+  const handleFiles = (fileList) => {
     const files = Array.from(fileList || []).filter((f) => f.type.startsWith('image/'));
     if (files.length === 0) return;
 
@@ -45,52 +110,26 @@ export function StageImageUploader({
       return;
     }
 
-    setUploading(true);
     setUploadError(null);
-    try {
-      const today = new Date().toISOString().split('T')[0];
-      const uploaded = [];
+    const baseTime = Date.now();
+    const pending = files.map((file, i) => ({
+      id: `pending-${baseTime}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+      file,
+      url: URL.createObjectURL(file),
+      name: file.name,
+      isPending: true,
+      uploadedAt: new Date().toISOString(),
+    }));
 
-      for (let i = 0; i < files.length; i += 1) {
-        const file = files[i];
-        const stageSubFolder = STAGE_FOLDER_MAP[stageKey] || stageKey;
-        const res = await driveService.uploadChart(today, `${stageKey}_${Date.now()}_${i}`, file, {
-          sessionName: orderKey || 'TradeJournal',
-          subFolder: stageSubFolder,
-        });
-        const uploadedFile = res?.data || res;
-        const driveFileId = uploadedFile?.fileId || uploadedFile?.id;
-        if (!driveFileId && !uploadedFile?.streamUrl) {
-          throw new Error(`Google Drive upload failed for ${file.name}`);
-        }
-        uploaded.push({
-          id: `${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
-          fileId: driveFileId || null,
-          url: uploadedFile.streamUrl || `/api/v1/drive/stream/${driveFileId}`,
-          name: file.name,
-          uploadedAt: new Date().toISOString(),
-        });
-      }
-
-      onChange([...(images || []), ...uploaded]);
-    } catch (err) {
-      const msg = String(err?.message || '');
-      if (
-        err?.code === 'DRIVE_NOT_CONNECTED' ||
-        msg.toLowerCase().includes('invalid_grant') ||
-        msg.toLowerCase().includes('expired') ||
-        msg.toLowerCase().includes('permission')
-      ) {
-        setAuthExpired(true);
-      }
-      setUploadError(msg || 'Failed to upload image(s) to Google Drive.');
-    } finally {
-      setUploading(false);
-      if (inputRef.current) inputRef.current.value = '';
-    }
+    onChange([...(images || []), ...pending]);
+    if (inputRef.current) inputRef.current.value = '';
   };
 
   const handleRemove = (id) => {
+    const target = (images || []).find((img) => img.id === id);
+    if (target?.isPending && target?.url) {
+      URL.revokeObjectURL(target.url);
+    }
     onChange((images || []).filter((img) => img.id !== id));
   };
 
@@ -103,7 +142,7 @@ export function StageImageUploader({
           </span>
           <span className="text-[11px] text-muted-foreground">
             {isDriveReady
-              ? `Stored on Google Drive (Year → Month → Week → Day → Trade → ${STAGE_FOLDER_MAP[stageKey] || stageKey})`
+              ? `Uploads to Google Drive (${STAGE_FOLDER_MAP[stageKey] || stageKey}) when you click Save`
               : 'Google Drive not connected — connect Drive to upload charts'}
           </span>
         </div>
@@ -134,11 +173,10 @@ export function StageImageUploader({
                   type="button"
                   variant="secondary"
                   size="sm"
-                  disabled={uploading}
                   onClick={() => inputRef.current?.click()}
-                  icon={uploading ? Loader2 : ImagePlus}
+                  icon={ImagePlus}
                 >
-                  {uploading ? 'Uploading to Drive...' : 'Add Charts'}
+                  Add Charts
                 </Button>
               )}
             </>
@@ -164,13 +202,19 @@ export function StageImageUploader({
               <img
                 src={img.url}
                 alt={img.name || 'Chart screenshot'}
+                loading="lazy"
                 className="w-full h-full object-cover cursor-pointer"
-                onClick={() => setPreviewImg(img)}
+                onClick={() => setPreviewIndex(images.indexOf(img))}
               />
+              {img.isPending && (
+                <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-background/90 text-[10px] font-medium text-foreground border border-border">
+                  Pending
+                </span>
+              )}
               <div className="absolute inset-x-0 bottom-0 p-1.5 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-between gap-1">
                 <button
                   type="button"
-                  onClick={() => setPreviewImg(img)}
+                  onClick={() => setPreviewIndex(images.indexOf(img))}
                   aria-label="Preview chart"
                   className="w-7 h-7 rounded-full bg-white/15 text-white flex items-center justify-center hover:bg-white/25 cursor-pointer"
                 >
@@ -204,20 +248,14 @@ export function StageImageUploader({
         </button>
       )}
 
-      <Modal
-        isOpen={Boolean(previewImg)}
-        onClose={() => setPreviewImg(null)}
-        title={previewImg?.name || 'Chart Preview'}
-        maxWidth="max-w-4xl"
-      >
-        {previewImg && (
-          <img
-            src={previewImg.url}
-            alt={previewImg.name || 'Chart preview'}
-            className="w-full max-h-[75vh] object-contain rounded-md bg-surface-low"
-          />
-        )}
-      </Modal>
+      <ImagePreviewModal
+        isOpen={previewIndex !== null}
+        onClose={() => setPreviewIndex(null)}
+        images={images}
+        currentIndex={previewIndex ?? 0}
+        onChangeIndex={setPreviewIndex}
+        defaultTitle="Chart Preview"
+      />
     </div>
   );
 }

@@ -4,6 +4,8 @@ import { Input, Textarea } from '@/components/ui/Input';
 import { Dropdown } from '@/components/ui/Dropdown';
 import { Button } from '@/components/ui/Button';
 import { PATTERN_CATEGORIES, DIRECTION_BIAS, TIMEFRAMES } from '@/constants/patterns';
+import { YouTubeVideoInput } from '@/components/ui/YouTubeVideo';
+import { isValidYouTubeUrl } from '@/utils/youtube';
 import { Save, Plus } from 'lucide-react';
 
 export function PatternFormModal({
@@ -24,6 +26,8 @@ export function PatternFormModal({
     stopLossRule: '',
     targetRule: '',
     idealMarket: '',
+    playbookUrl: '',
+    videoUrl: '',
     notes: '',
   });
 
@@ -45,6 +49,7 @@ export function PatternFormModal({
         targetRule: patternToEdit.targetRule || '',
         idealMarket: patternToEdit.idealMarket || '',
         playbookUrl: patternToEdit.playbookUrl || '',
+        videoUrl: patternToEdit.videoUrl || '',
         notes: patternToEdit.notes || '',
       });
     } else {
@@ -60,6 +65,7 @@ export function PatternFormModal({
         targetRule: '',
         idealMarket: '',
         playbookUrl: '',
+        videoUrl: '',
         notes: '',
       });
     }
@@ -83,6 +89,10 @@ export function PatternFormModal({
       if (isDuplicate) {
         errs.name = 'A pattern with this name already exists.';
       }
+    }
+
+    if (!isValidYouTubeUrl(formData.videoUrl)) {
+      errs.videoUrl = 'Enter a valid YouTube video URL.';
     }
 
     setErrors(errs);
@@ -118,18 +128,22 @@ export function PatternFormModal({
             options={PATTERN_CATEGORIES}
             value={formData.category}
             onChange={(val) => setFormData({ ...formData, category: val })}
+            listClassName="max-h-52"
           />
           <Dropdown
             fieldLabel="Direction Bias"
             options={DIRECTION_BIAS}
             value={formData.direction}
             onChange={(val) => setFormData({ ...formData, direction: val })}
+            listClassName="max-h-52"
           />
           <Dropdown
             fieldLabel="Timeframe"
+            align="right"
             options={TIMEFRAMES.map((t) => ({ value: t, label: t }))}
             value={formData.timeframe}
             onChange={(val) => setFormData({ ...formData, timeframe: val })}
+            listClassName="max-h-52"
           />
         </div>
 
@@ -180,6 +194,12 @@ export function PatternFormModal({
           placeholder="https://www.tradingview.com/x/... or Google Drive image link"
           value={formData.playbookUrl}
           onChange={(e) => setFormData({ ...formData, playbookUrl: e.target.value })}
+        />
+
+        <YouTubeVideoInput
+          value={formData.videoUrl}
+          onChange={(val) => setFormData({ ...formData, videoUrl: val })}
+          error={errors.videoUrl}
         />
 
         <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">

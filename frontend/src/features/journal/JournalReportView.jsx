@@ -2,8 +2,39 @@ import React, { useState } from 'react';
 import { formatCurrency } from '@/utils/formatters';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { Modal } from '@/components/ui/Modal';
-import { FileText, Printer } from 'lucide-react';
+import { ImagePreviewModal } from '@/components/ui/ImagePreviewModal';
+import { Check, Copy, FileText, Printer } from 'lucide-react';
+
+function buildMarkdownReport(journal, strategyName, completedTradeDetails) {
+  const lines = [
+    `# ${journal.symbol} (${journal.side} · ${journal.orderType})`,
+    `- **Strategy:** ${strategyName}`,
+    `- **Status:** ${journal.status || '—'}`,
+  ];
+  if (completedTradeDetails) {
+    lines.push(`- **Net P&L:** ${formatCurrency(completedTradeDetails.netPnL)}`);
+    if (completedTradeDetails.entryPrice) lines.push(`- **Entry:** ${completedTradeDetails.entryPrice}`);
+    if (completedTradeDetails.exitPrice) lines.push(`- **Exit:** ${completedTradeDetails.exitPrice}`);
+  }
+  lines.push(
+    '',
+    '## Pre-Trade Plan',
+    `- **Entry Reason:** ${journal.entryReason || '—'}`,
+    `- **Market Condition:** ${journal.marketCondition || '—'}`,
+    `- **Coin Condition:** ${journal.coinCondition || '—'}`,
+    `- **Session:** ${journal.session || '—'}`,
+    `- **Planned Exit:** ${journal.plannedExit || '—'}`,
+    `- **Psychology:** ${journal.prePsychology || '—'}`,
+    '',
+    '## Post-Trade & Reflection',
+    `- **Volume Condition:** ${journal.volumeCondition || '—'}`,
+    `- **SL Analysis:** ${journal.slReason || '—'}`,
+    `- **Mistakes:** ${journal.mistakes || '—'}`,
+    `- **Best Execution:** ${journal.bestExecution || '—'}`,
+    `- **Next Time Improvement:** ${journal.nextTimeImprovement || '—'}`
+  );
+  return lines.join('\n');
+}
 
 function formatPrice(val) {
   if (val === '' || val === null || val === undefined) return '—';
@@ -54,6 +85,7 @@ function ReadOnlyGallery({ title, images = [], onPreview }) {
             <img
               src={img.url}
               alt={img.name || title}
+              loading="lazy"
               className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-150"
             />
           </button>
@@ -69,6 +101,20 @@ export function JournalReportView({
   completedTradeDetails = null,
 }) {
   const [previewImg, setPreviewImg] = useState(null);
+  const [copied, setCopied] = useState(false);
+
+  const handleCopyMarkdown = async () => {
+    if (!journal) return;
+    try {
+      await navigator.clipboard.writeText(
+        buildMarkdownReport(journal, strategyName, completedTradeDetails)
+      );
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard API unavailable
+    }
+  };
 
   if (!journal || !journal.symbol) {
     return (
@@ -139,16 +185,26 @@ export function JournalReportView({
           </p>
         </div>
 
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          icon={Printer}
-          onClick={() => window.print()}
-          className="self-start shrink-0 print:hidden"
-        >
-          Print Report
-        </Button>
+        <div className="flex flex-wrap items-center gap-2 self-start shrink-0 print:hidden">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            icon={copied ? Check : Copy}
+            onClick={handleCopyMarkdown}
+          >
+            {copied ? 'Copied' : 'Copy Markdown'}
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            icon={Printer}
+            onClick={() => window.print()}
+          >
+            Print Report
+          </Button>
+        </div>
       </header>
 
       {/* Execution & Telemetry Summary */}
@@ -316,20 +372,12 @@ export function JournalReportView({
         />
       </section>
 
-      <Modal
+      <ImagePreviewModal
         isOpen={Boolean(previewImg)}
         onClose={() => setPreviewImg(null)}
-        title={previewImg?.name || 'Chart Preview'}
-        maxWidth="max-w-4xl"
-      >
-        {previewImg && (
-          <img
-            src={previewImg.url}
-            alt={previewImg.name || 'Chart preview'}
-            className="w-full max-h-[75vh] object-contain rounded-md bg-surface-low"
-          />
-        )}
-      </Modal>
+        image={previewImg}
+        defaultTitle="Chart Preview"
+      />
     </article>
   );
 }

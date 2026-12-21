@@ -56,9 +56,6 @@ export function WinRateCurveCard({ metrics, trades = [], strategyName = 'All Str
 
   const isProfitable = netPnL >= 0;
   const curveColor = isProfitable ? '#10B981' : '#EF4444';
-  const prefersReducedMotion =
-    typeof window !== 'undefined' &&
-    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
   if (isLoading) {
     return <ChartCardSkeleton className="h-full" />;
@@ -178,7 +175,7 @@ export function WinRateCurveCard({ metrics, trades = [], strategyName = 'All Str
                 activeDot={{ r: 5, fill: curveColor }}
                 fillOpacity={1}
                 fill="url(#performanceCurveGradient)"
-                isAnimationActive={!prefersReducedMotion}
+                isAnimationActive={true}
                 animationDuration={400}
               />
             </AreaChart>
