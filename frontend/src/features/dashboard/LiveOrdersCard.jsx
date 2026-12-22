@@ -6,7 +6,7 @@ import { Skeleton, TableRowsSkeleton } from '@/components/ui/Skeleton';
 import { AlertBanner } from '@/components/feedback/AlertBanner';
 import { useGlobalData } from '@/context/GlobalDataContext';
 import { formatCurrency } from '@/utils/formatters';
-import { Activity, BookOpen, Clock, RefreshCw } from 'lucide-react';
+import { Activity, ArrowLeftRight, BookOpen, Clock, RefreshCw } from 'lucide-react';
 
 function formatPrice(val) {
   if (val === '' || val === null || val === undefined) return '—';
@@ -47,6 +47,18 @@ export function LiveOrdersCard({ onOpenJournal }) {
   const inFlightRef = useRef(false);
   const lastSnapshotRef = useRef('');
   const failCountRef = useRef(0);
+  const positionsScrollRef = useRef(null);
+  const ordersScrollRef = useRef(null);
+
+  const scrollTable = (ref) => {
+    const el = ref?.current;
+    if (!el) return;
+    const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 16;
+    el.scrollTo({
+      left: atEnd ? 0 : el.scrollLeft + 260,
+      behavior: 'smooth',
+    });
+  };
 
   const fetchLive = useCallback(async () => {
     if (isServerOffline) {
@@ -136,58 +148,64 @@ export function LiveOrdersCard({ onOpenJournal }) {
     return (
       <section
         aria-label="Loading live positions and limit orders"
-        className="rounded-xl p-6 space-y-5 bg-card border border-border shadow-card font-sans"
+        className="rounded-xl p-4 sm:p-6 space-y-5 bg-card border border-border shadow-card font-sans"
       >
         <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <Skeleton className="w-9 h-9 rounded-full shrink-0" />
-            <div className="space-y-2">
-              <Skeleton className="h-5 w-52" />
-              <Skeleton className="h-3.5 w-64" />
+            <div className="space-y-2 min-w-0">
+              <Skeleton className="h-5 w-44 sm:w-52 max-w-full" />
+              <Skeleton className="h-3.5 w-48 sm:w-64 max-w-full" />
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <Skeleton className="h-6 w-16 rounded-full" />
             <Skeleton className="h-6 w-16 rounded-full" />
           </div>
         </header>
-        <div className="rounded-lg border border-border overflow-hidden">
-          <div className="grid grid-cols-6 gap-4 px-4 py-3 bg-surface-low border-b border-border">
-            <Skeleton className="h-3.5 w-16" />
-            <Skeleton className="h-3.5 w-12" />
-            <Skeleton className="h-3.5 w-14" />
-            <Skeleton className="h-3.5 w-20" />
-            <Skeleton className="h-3.5 w-20" />
-            <Skeleton className="h-3.5 w-16 ml-auto" />
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="h-6 w-24 rounded-full" />
           </div>
-          <TableRowsSkeleton rows={3} rowHeight="h-11" className="p-3" />
+          <div className="rounded-lg border border-border overflow-hidden">
+            <div className="grid grid-cols-4 sm:grid-cols-6 gap-3 sm:gap-4 px-4 py-3 bg-surface-low border-b border-border">
+              <Skeleton className="h-3.5 w-14" />
+              <Skeleton className="h-3.5 w-10" />
+              <Skeleton className="h-3.5 w-12" />
+              <Skeleton className="h-3.5 w-14 ml-auto" />
+              <Skeleton className="hidden sm:block h-3.5 w-16" />
+              <Skeleton className="hidden sm:block h-3.5 w-16 ml-auto" />
+            </div>
+            <TableRowsSkeleton rows={3} rowHeight="h-11" className="p-3" />
+          </div>
         </div>
       </section>
     );
   }
 
   return (
-    <section className="rounded-xl p-6 space-y-5 bg-card border border-border shadow-card font-sans">
+    <section className="rounded-xl p-4 sm:p-6 space-y-5 bg-card border border-border shadow-card font-sans">
       <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
           <span className="w-9 h-9 rounded-full bg-profit-surface text-on-profit-surface flex items-center justify-center shrink-0">
             <Activity className="w-[18px] h-[18px]" aria-hidden="true" />
           </span>
-          <div>
-            <h2 className="text-lg font-semibold text-foreground tracking-tight">
+          <div className="min-w-0">
+            <h2 className="text-[15px] sm:text-lg font-semibold text-foreground tracking-tight whitespace-nowrap truncate">
               Live Positions &amp; Limit Orders
             </h2>
-            <p className="text-[13px] text-muted-foreground">
+            <p className="text-xs sm:text-[13px] text-muted-foreground truncate">
               Real-time open positions and pending limit orders from Bybit
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="font-mono text-[11px] font-medium px-3 py-1 rounded-full bg-profit-surface text-on-profit-surface tabular-nums">
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="font-mono text-[11px] font-medium px-3 py-1 rounded-full bg-profit-surface text-on-profit-surface tabular-nums whitespace-nowrap">
             {positions.length} Live
           </span>
-          <span className="font-mono text-[11px] font-medium px-3 py-1 rounded-full bg-muted text-foreground tabular-nums">
+          <span className="font-mono text-[11px] font-medium px-3 py-1 rounded-full bg-muted text-foreground tabular-nums whitespace-nowrap">
             {openOrders.length} Limit
           </span>
         </div>
@@ -218,11 +236,22 @@ export function LiveOrdersCard({ onOpenJournal }) {
         <div className={`space-y-6 transition-opacity ${isStale ? 'opacity-65' : 'opacity-100'}`}>
           {positions.length > 0 && (
             <div className="space-y-2.5">
-              <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
-                <span className={`w-2 h-2 rounded-full ${isStale ? 'bg-warning' : 'bg-profit'}`} aria-hidden="true" />
-                <span>Live Positions ({positions.length}){isStale ? ' · Stale' : ''}</span>
+              <div className="flex items-center justify-between gap-2 text-xs font-semibold text-muted-foreground">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className={`w-2 h-2 rounded-full shrink-0 ${isStale ? 'bg-warning' : 'bg-profit'}`} aria-hidden="true" />
+                  <span className="whitespace-nowrap">Live Positions ({positions.length}){isStale ? ' · Stale' : ''}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => scrollTable(positionsScrollRef)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-border bg-surface-low hover:bg-muted text-[11px] font-medium text-foreground transition-colors cursor-pointer shrink-0"
+                  title="Scroll table horizontally"
+                >
+                  <ArrowLeftRight className="w-3 h-3" aria-hidden="true" />
+                  <span>Scroll table</span>
+                </button>
               </div>
-              <div className="overflow-x-auto rounded-lg border border-border">
+              <div ref={positionsScrollRef} className="overflow-x-auto rounded-lg border border-border">
                 <table className="w-full min-w-[1520px] table-fixed text-left border-collapse whitespace-nowrap">
                   <colgroup>
                     <col className="w-[105px]" />
@@ -362,11 +391,22 @@ export function LiveOrdersCard({ onOpenJournal }) {
 
           {openOrders.length > 0 && (
             <div className="space-y-2.5">
-              <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
-                <Clock className="w-3.5 h-3.5 text-warning" aria-hidden="true" />
-                <span>Open Limit Orders ({openOrders.length})</span>
+              <div className="flex items-center justify-between gap-2 text-xs font-semibold text-muted-foreground">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Clock className="w-3.5 h-3.5 text-warning shrink-0" aria-hidden="true" />
+                  <span className="whitespace-nowrap">Open Limit Orders ({openOrders.length})</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => scrollTable(ordersScrollRef)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-border bg-surface-low hover:bg-muted text-[11px] font-medium text-foreground transition-colors cursor-pointer shrink-0"
+                  title="Scroll table horizontally"
+                >
+                  <ArrowLeftRight className="w-3 h-3" aria-hidden="true" />
+                  <span>Scroll table</span>
+                </button>
               </div>
-              <div className="overflow-x-auto rounded-lg border border-border">
+              <div ref={ordersScrollRef} className="overflow-x-auto rounded-lg border border-border">
                 <table className="w-full min-w-[930px] table-fixed text-left border-collapse whitespace-nowrap">
                   <colgroup>
                     <col className="w-[115px]" />

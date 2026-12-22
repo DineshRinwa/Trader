@@ -6,7 +6,7 @@ import { formatCurrency, formatRMultiple, formatDate } from '@/utils/formatters'
 
 const PAGE_SIZE = 20;
 
-export function TradeTable({ trades = [], patterns = [], onOpenTradeJournal = null }) {
+export function TradeTable({ trades = [], patterns = [], onOpenTradeJournal = null, scrollRef = null }) {
   const [page, setPage] = useState(1);
 
   const patternMap = React.useMemo(() => {
@@ -37,7 +37,7 @@ export function TradeTable({ trades = [], patterns = [], onOpenTradeJournal = nu
 
   return (
     <div className="space-y-3 font-sans">
-      <div className="overflow-x-auto rounded-lg border border-border bg-card">
+      <div ref={scrollRef} className="overflow-x-auto rounded-lg border border-border bg-card">
         <table className="w-full text-left text-[13px] text-foreground">
           <thead className="bg-surface-low text-muted-foreground font-medium border-b border-border text-xs">
             <tr>

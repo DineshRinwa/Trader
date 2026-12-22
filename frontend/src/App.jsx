@@ -9,7 +9,7 @@ import { GlobalErrorBoundary } from '@/components/feedback/GlobalErrorBoundary';
 import { ServerFailureView } from '@/components/feedback/ServerFailureView';
 import { TopHeader } from '@/components/layout/TopHeader';
 import { Dropdown } from '@/components/ui/Dropdown';
-import { ChartCardSkeleton } from '@/components/ui/Skeleton';
+import { ChartCardSkeleton, KpiStripSkeleton } from '@/components/ui/Skeleton';
 import { PERIOD_FILTERS, PERIOD_LABELS } from '@/constants/timeframes';
 import { WinRateCurveCard } from '@/features/dashboard/WinRateCurveCard';
 import { CalendarView } from '@/features/calendar/CalendarView';
@@ -44,7 +44,7 @@ import { riskGuardrailsService } from '@/services/riskGuardrailsService';
 import { evaluateGuardrailStatus } from '@/features/risk/DailyRiskGuardrailsCard';
 import { calculatePerformanceMetrics } from '@/utils/calculations';
 import { useDisclosure } from '@/hooks/useDisclosure';
-import { WifiOff, RefreshCw, Layers, Clock, Download } from 'lucide-react';
+import { WifiOff, RefreshCw, Layers, Clock } from 'lucide-react';
 import { driveService } from '@/services/driveService';
 
 function MainAppLayout() {
@@ -401,33 +401,6 @@ function MainAppLayout() {
     })),
   ], []);
 
-  const handleExportCsv = useCallback(() => {
-    if (!filteredTrades || filteredTrades.length === 0) {
-      toast.warning('No trades to export for the selected filters.');
-      return;
-    }
-    const headers = ['Date', 'Symbol', 'Direction', 'Entry', 'Exit', 'Quantity', 'Net PnL', 'R Multiple'];
-    const rows = filteredTrades.map((t) => [
-      t.dateClosed,
-      t.symbol,
-      t.direction || t.side || '',
-      t.entry ?? '',
-      t.exit ?? '',
-      t.quantity ?? '',
-      t.netPnL ?? 0,
-      t.rMultiple ?? '',
-    ]);
-    const csv = [headers, ...rows].map((r) => r.map((v) => `"${String(v).replaceAll('"', '""')}"`).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `nag-funds-trades-${new Date().toISOString().split('T')[0]}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    toast.success(`Exported ${filteredTrades.length} trade${filteredTrades.length === 1 ? '' : 's'} to CSV.`);
-  }, [filteredTrades, toast]);
-
   // Handlers for Pattern CRUD (Create, Read, Update, Delete, Archive)
   const handleOpenAddPattern = () => {
     setPatternToEdit(null);
@@ -597,7 +570,7 @@ function MainAppLayout() {
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
                   <Dropdown
                     label="Strategy"
                     value={selectedPatternId}
@@ -605,21 +578,20 @@ function MainAppLayout() {
                     options={strategyOptions}
                     icon={Layers}
                     placeholder="All Strategies"
-                    className="min-w-[195px]"
+                    className="w-full sm:w-auto sm:min-w-[195px]"
                     listClassName="max-h-[204px]"
                   />
                   <Dropdown
                     label="Period"
+                    align="right"
                     value={selectedPeriod}
                     onChange={setSelectedPeriod}
                     options={timeframeOptions}
                     icon={Clock}
                     placeholder="Select Period"
-                    className="min-w-[165px]"
+                    className="w-full sm:w-auto sm:min-w-[165px]"
+                    listClassName="max-h-[204px]"
                   />
-                  <Button variant="secondary" size="md" icon={Download} onClick={handleExportCsv}>
-                    Export CSV
-                  </Button>
                 </div>
               </section>
 
@@ -685,7 +657,7 @@ function MainAppLayout() {
                       options={strategyOptions}
                       icon={Layers}
                       placeholder="All Strategies"
-                      className="min-w-[195px]"
+                      className="col-span-2 sm:col-span-1 w-full sm:w-auto sm:min-w-[195px]"
                       listClassName="max-h-[204px]"
                     />
                     <Dropdown
@@ -695,7 +667,8 @@ function MainAppLayout() {
                       options={timeframeOptions}
                       icon={Clock}
                       placeholder="Select Period"
-                      className="min-w-[165px]"
+                      className="w-full sm:w-auto sm:min-w-[165px]"
+                      listClassName="max-h-[204px]"
                     />
                   </>
                 }
@@ -733,7 +706,14 @@ function MainAppLayout() {
           {/* 4. ANALYTICS TAB */}
           {activeTab === 'analytics' && (
             <div className="animate-fade-in font-sans">
-              <Suspense fallback={<ChartCardSkeleton />}>
+              <Suspense
+                fallback={
+                  <div className="space-y-8">
+                    <KpiStripSkeleton count={4} />
+                    <ChartCardSkeleton showStats={false} />
+                  </div>
+                }
+              >
                 <AnalyticsView
                   trades={filteredTrades}
                   patterns={patterns}
@@ -742,12 +722,13 @@ function MainAppLayout() {
                     <>
                       <Dropdown
                         label="Strategy"
+                        align="right"
                         value={selectedPatternId}
                         onChange={setSelectedPatternId}
                         options={strategyOptions}
                         icon={Layers}
                         placeholder="All Strategies"
-                        className="min-w-[195px]"
+                        className="w-full sm:w-auto sm:min-w-[195px]"
                         listClassName="max-h-[204px]"
                       />
                       <Dropdown
@@ -757,7 +738,8 @@ function MainAppLayout() {
                         options={timeframeOptions}
                         icon={Clock}
                         placeholder="Select Period"
-                        className="min-w-[165px]"
+                        className="w-full sm:w-auto sm:min-w-[165px]"
+                        listClassName="max-h-[204px]"
                       />
                     </>
                   }

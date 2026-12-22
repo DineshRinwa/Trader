@@ -111,41 +111,49 @@ export function CalendarView({ trades = [], onSelectDate, variant = 'compact', h
   }, [days, dayDataMap, monthStart]);
 
   const monthControls = (
-    <div className="inline-flex items-center gap-1 p-1 rounded-full border border-border bg-card self-start sm:self-auto font-sans">
+    <div className="inline-flex items-center gap-0.5 sm:gap-1 p-1 rounded-full border border-border bg-card self-start sm:self-auto shrink-0 font-sans">
       <button
         type="button"
         onClick={() => setCurrentMonth(subMonths(currentMonth, 1))}
-        className="w-8 h-8 rounded-full flex items-center justify-center text-foreground hover:bg-muted transition-colors cursor-pointer"
+        className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-foreground hover:bg-muted transition-colors cursor-pointer"
         title="Previous Month"
         aria-label="Previous month"
       >
-        <ChevronLeft className="w-4 h-4" />
+        <ChevronLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
       </button>
       <button
         type="button"
         onClick={() => setCurrentMonth(new Date())}
-        className="px-3.5 py-1 text-xs text-foreground font-medium hover:bg-muted rounded-full transition-colors cursor-pointer"
+        className="px-2.5 sm:px-3.5 py-1 text-[11px] sm:text-xs text-foreground font-medium hover:bg-muted rounded-full transition-colors cursor-pointer whitespace-nowrap"
       >
         Today
       </button>
       <button
         type="button"
         onClick={() => setCurrentMonth(addMonths(currentMonth, 1))}
-        className="w-8 h-8 rounded-full flex items-center justify-center text-foreground hover:bg-muted transition-colors cursor-pointer"
+        className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-foreground hover:bg-muted transition-colors cursor-pointer"
         title="Next Month"
         aria-label="Next month"
       >
-        <ChevronRight className="w-4 h-4" />
+        <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
       </button>
     </div>
   );
 
+  const formatCompactPnL = (val) => {
+    const n = Number(val) || 0;
+    const abs = Math.abs(n);
+    const sign = n > 0 ? '+' : n < 0 ? '-' : '';
+    if (abs >= 1000) return `${sign}$${(abs / 1000).toFixed(1)}k`;
+    return `${sign}$${Math.round(abs)}`;
+  };
+
   const calendarGrid = isLoading ? (
     <CalendarGridSkeleton variant={isFull ? 'full' : 'compact'} />
   ) : (
-    <div className="rounded-xl p-6 flex flex-col justify-between h-full border border-border bg-card text-card-foreground font-sans shadow-card transition-colors">
+    <div className="rounded-xl px-2.5 py-3.5 sm:p-6 flex flex-col justify-between h-full border border-border bg-card text-card-foreground font-sans shadow-card transition-colors">
       {!isFull && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-4 border-b border-border">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 mb-4 pb-4 border-b border-border">
           <div>
             <div className="flex items-center gap-2.5">
               <span className="w-9 h-9 rounded-full bg-muted flex items-center justify-center text-foreground">
@@ -187,16 +195,16 @@ export function CalendarView({ trades = [], onSelectDate, variant = 'compact', h
       )}
 
       {/* Weekday Names Header */}
-      <div className="grid grid-cols-7 gap-2 text-center text-[11px] font-semibold text-muted-foreground tracking-[0.03em] mb-2 font-sans">
+      <div className="grid grid-cols-7 gap-1 sm:gap-2 text-center text-[10px] sm:text-[11px] font-semibold text-muted-foreground tracking-[0.03em] mb-1.5 sm:mb-2 font-sans">
         {['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'].map((d) => (
-          <div key={d} className={isFull ? 'py-2' : 'py-1'}>
+          <div key={d} className={isFull ? 'py-1.5 sm:py-2' : 'py-1'}>
             {d}
           </div>
         ))}
       </div>
 
       {/* Day Tiles Grid */}
-      <div className="grid grid-cols-7 gap-2 font-sans">
+      <div className="grid grid-cols-7 gap-1 sm:gap-2 font-sans">
         {days.map((day) => {
           const dateKey = format(day, 'yyyy-MM-dd');
           const isCurrentMonth = isSameMonth(day, monthStart);
@@ -233,7 +241,7 @@ export function CalendarView({ trades = [], onSelectDate, variant = 'compact', h
               type="button"
               key={dateKey}
               onClick={() => onSelectDate && onSelectDate(dateKey)}
-              className={`${isFull ? 'min-h-[108px] p-3' : 'min-h-[68px] p-2'} w-full rounded-md border transition-colors duration-150 cursor-pointer flex flex-col justify-between text-left font-sans focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${bgClass} ${
+              className={`${isFull ? 'min-h-[68px] sm:min-h-[108px] p-1.5 sm:p-3' : 'min-h-[54px] sm:min-h-[68px] p-1 sm:p-2'} w-full min-w-0 rounded-md border transition-colors duration-150 cursor-pointer flex flex-col justify-between text-left font-sans focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${bgClass} ${
                 isToday ? `${dayData && dayData.count > 0 ? '' : 'bg-card '}border-2 border-primary` : ''
               }`}
               aria-label={`${format(day, 'MMMM d, yyyy')}${dayData?.count ? `, ${dayData.count} trades, ${formatCurrency(dayData.netPnL)}` : ', no trades'}${hasReview ? ', has notes or macro' : ''}`}
@@ -267,12 +275,12 @@ export function CalendarView({ trades = [], onSelectDate, variant = 'compact', h
                 </div>
                 <div className="flex items-center gap-1">
                   {isFull && contextBadgeText && (
-                    <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-primary/12 text-primary border border-primary/25 truncate max-w-[64px]">
+                    <span className="hidden sm:inline-block px-1.5 py-0.5 rounded text-[9px] font-semibold bg-primary/12 text-primary border border-primary/25 truncate max-w-[64px]">
                       {contextBadgeText}
                     </span>
                   )}
                   {dayData && dayData.count > 0 && (
-                    <span className={`font-mono text-[11px] tabular-nums ${isToday ? 'text-muted-foreground' : pnlColor}`}>
+                    <span className={`${isFull ? 'inline text-[9px] sm:text-[11px]' : 'hidden sm:inline text-[10px] sm:text-[11px]'} font-mono tabular-nums ${isToday ? 'text-muted-foreground' : pnlColor}`}>
                       {dayData.count}t
                     </span>
                   )}
@@ -280,11 +288,12 @@ export function CalendarView({ trades = [], onSelectDate, variant = 'compact', h
               </div>
 
               {dayData && dayData.count > 0 ? (
-                <div className={`${isFull ? 'text-[13px]' : 'text-[11px]'} font-mono tabular-nums truncate ${pnlColor}`}>
-                  {formatCurrency(dayData.netPnL)}
+                <div className={`${isFull ? 'text-[10px] sm:text-[13px]' : 'text-[9px] sm:text-[11px]'} font-mono tabular-nums truncate tracking-tight ${pnlColor}`}>
+                  <span className="sm:hidden">{formatCompactPnL(dayData.netPnL)}</span>
+                  <span className="hidden sm:inline">{formatCurrency(dayData.netPnL)}</span>
                 </div>
               ) : (
-                <div className={`${isFull ? 'text-[13px]' : 'text-[11px]'} text-muted-foreground/60 font-mono`}>—</div>
+                <div className={`${isFull ? 'text-[10px] sm:text-[13px]' : 'text-[9px] sm:text-[11px]'} text-muted-foreground/60 font-mono`}>—</div>
               )}
             </button>
           );
@@ -311,9 +320,11 @@ export function CalendarView({ trades = [], onSelectDate, variant = 'compact', h
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full md:w-auto">
           {headerExtra}
-          {monthControls}
+          <div className="justify-self-end sm:justify-self-auto">
+            {monthControls}
+          </div>
         </div>
       </section>
 

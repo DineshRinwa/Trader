@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useRef, useState, useEffect } from 'react';
 import {
   ResponsiveContainer,
   AreaChart,
@@ -69,6 +69,14 @@ const DURATION_BUCKETS = [
 
 export function AnalyticsInsights({ trades = [], isLoading = false }) {
   const [journals, setJournals] = useState([]);
+  const coinTableRef = useRef(null);
+
+  const scrollCoinTable = () => {
+    const el = coinTableRef.current;
+    if (!el) return;
+    const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 16;
+    el.scrollTo({ left: atEnd ? 0 : el.scrollLeft + 200, behavior: 'smooth' });
+  };
 
   useEffect(() => {
     tradeJournalService
@@ -256,7 +264,7 @@ export function AnalyticsInsights({ trades = [], isLoading = false }) {
     return (
       <div className="space-y-8">
         <ChartCardSkeleton />
-        <CardGridSkeleton cols={2} count={2} cardHeight="h-64" />
+        <CardGridSkeleton cols={2} count={4} cardHeight="min-h-[250px]" />
       </div>
     );
   }
@@ -264,17 +272,17 @@ export function AnalyticsInsights({ trades = [], isLoading = false }) {
   return (
     <div className="space-y-8 font-sans">
       {/* 1. Drawdown Curve & Fee / Streak Strip */}
-      <div className="rounded-xl p-6 space-y-5 bg-card border border-border shadow-card">
+      <div className="rounded-xl p-4 sm:p-6 space-y-5 bg-card border border-border shadow-card">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-border">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <div className="w-9 h-9 rounded-full bg-loss-surface text-on-loss-surface flex items-center justify-center shrink-0">
               <TrendingDown className="w-4 h-4" />
             </div>
-            <div>
-              <h3 className="text-lg font-semibold text-foreground tracking-tight">
+            <div className="min-w-0">
+              <h3 className="text-[15px] sm:text-lg font-semibold text-foreground tracking-tight whitespace-nowrap truncate">
                 Underwater Drawdown &amp; Fee Drag
               </h3>
-              <p className="text-xs text-muted-foreground mt-0.5">
+              <p className="text-xs text-muted-foreground mt-0.5 truncate">
                 Peak-to-trough equity pullbacks, win/loss streaks, and exchange fee impact
               </p>
             </div>
@@ -294,31 +302,31 @@ export function AnalyticsInsights({ trades = [], isLoading = false }) {
         </div>
 
         {/* Fee Drag 3-Tile Strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="rounded-lg border border-border bg-surface-low p-3.5 flex items-center justify-between">
-            <div>
-              <span className="text-[11px] font-semibold text-muted-foreground uppercase">Gross P&amp;L (Before Fees)</span>
-              <div className={`text-base font-mono font-semibold tabular-nums mt-0.5 ${analytics.grossPnL >= 0 ? 'text-profit-text' : 'text-loss-text'}`}>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
+          <div className="rounded-lg border border-border bg-surface-low p-3 sm:p-3.5 flex items-center justify-between gap-2 min-w-0">
+            <div className="min-w-0">
+              <span className="text-[10px] sm:text-[11px] font-semibold text-muted-foreground uppercase block truncate">Gross P&amp;L</span>
+              <div className={`text-sm sm:text-base font-mono font-semibold tabular-nums mt-0.5 whitespace-nowrap ${analytics.grossPnL >= 0 ? 'text-profit-text' : 'text-loss-text'}`}>
                 <AnimatedNumber value={analytics.grossPnL} formatter={formatCurrency} duration={550} />
               </div>
             </div>
-            <Receipt className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
+            <Receipt className="w-4 h-4 text-muted-foreground shrink-0 hidden sm:block" aria-hidden="true" />
           </div>
-          <div className="rounded-lg border border-border bg-surface-low p-3.5 flex items-center justify-between">
-            <div>
-              <span className="text-[11px] font-semibold text-muted-foreground uppercase">Total Fees Paid</span>
-              <div className="text-base font-mono font-semibold text-loss-text tabular-nums mt-0.5">
+          <div className="rounded-lg border border-border bg-surface-low p-3 sm:p-3.5 flex items-center justify-between gap-2 min-w-0">
+            <div className="min-w-0">
+              <span className="text-[10px] sm:text-[11px] font-semibold text-muted-foreground uppercase block truncate">Total Fees</span>
+              <div className="text-sm sm:text-base font-mono font-semibold text-loss-text tabular-nums mt-0.5 whitespace-nowrap">
                 <AnimatedNumber value={-analytics.totalFees} formatter={formatCurrency} duration={550} />
               </div>
             </div>
-            <span className="font-mono text-[11px] px-2 py-0.5 rounded-full bg-muted text-muted-foreground tabular-nums">
-              {trades.length} trades
+            <span className="font-mono text-[10px] sm:text-[11px] px-2 py-0.5 rounded-full bg-muted text-muted-foreground tabular-nums shrink-0 hidden sm:inline">
+              {trades.length}t
             </span>
           </div>
-          <div className="rounded-lg border border-border bg-surface-low p-3.5 flex items-center justify-between">
-            <div>
-              <span className="text-[11px] font-semibold text-muted-foreground uppercase">Net P&amp;L (After Fees)</span>
-              <div className={`text-base font-mono font-semibold tabular-nums mt-0.5 ${analytics.netTotal >= 0 ? 'text-profit-text' : 'text-loss-text'}`}>
+          <div className="col-span-2 sm:col-span-1 rounded-lg border border-border bg-surface-low p-3 sm:p-3.5 flex items-center justify-between gap-2 min-w-0">
+            <div className="min-w-0">
+              <span className="text-[10px] sm:text-[11px] font-semibold text-muted-foreground uppercase block truncate">Net P&amp;L (After Fees)</span>
+              <div className={`text-sm sm:text-base font-mono font-semibold tabular-nums mt-0.5 whitespace-nowrap ${analytics.netTotal >= 0 ? 'text-profit-text' : 'text-loss-text'}`}>
                 <AnimatedNumber value={analytics.netTotal} formatter={formatCurrency} duration={550} />
               </div>
             </div>
@@ -328,10 +336,10 @@ export function AnalyticsInsights({ trades = [], isLoading = false }) {
           </div>
         </div>
 
-        <div className="h-56 w-full rounded-lg bg-surface-low border border-border p-4">
+        <div className="h-52 sm:h-56 w-full rounded-lg bg-surface-low border border-border p-3 sm:p-4 touch-pan-y">
           {analytics.drawdownData.length > 0 ? (
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={analytics.drawdownData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+              <AreaChart data={analytics.drawdownData} margin={{ top: 12, right: 12, left: 0, bottom: 10 }}>
                 <defs>
                   <linearGradient id="drawdownGradient" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="#EF4444" stopOpacity={0.05} />
@@ -339,9 +347,10 @@ export function AnalyticsInsights({ trades = [], isLoading = false }) {
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                <XAxis dataKey="date" minTickGap={24} axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} />
+                <XAxis dataKey="date" minTickGap={24} tickMargin={8} axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} />
                 <YAxis
                   width={56}
+                  padding={{ top: 10, bottom: 14 }}
                   axisLine={false}
                   tickLine={false}
                   tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}
@@ -373,8 +382,7 @@ export function AnalyticsInsights({ trades = [], isLoading = false }) {
                   stroke="#EF4444"
                   strokeWidth={2}
                   fill="url(#drawdownGradient)"
-                  isAnimationActive={true}
-                  animationDuration={350}
+                  isAnimationActive={false}
                 />
               </AreaChart>
             </ResponsiveContainer>
@@ -389,49 +397,49 @@ export function AnalyticsInsights({ trades = [], isLoading = false }) {
       {/* 2. LONG vs SHORT Split + Session Performance */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-stretch">
         {/* LONG vs SHORT */}
-        <div className="rounded-xl p-6 space-y-5 bg-card border border-border shadow-card flex flex-col justify-between">
-          <div className="flex items-center gap-3 pb-4 border-b border-border">
+        <div className="rounded-xl p-4 sm:p-6 space-y-5 bg-card border border-border shadow-card flex flex-col justify-between">
+          <div className="flex items-center gap-2.5 sm:gap-3 pb-4 border-b border-border min-w-0">
             <div className="w-9 h-9 rounded-full bg-muted flex items-center justify-center shrink-0">
               <ArrowLeftRight className="w-4 h-4 text-foreground" />
             </div>
-            <div>
-              <h3 className="text-lg font-semibold text-foreground tracking-tight">
+            <div className="min-w-0">
+              <h3 className="text-[15px] sm:text-lg font-semibold text-foreground tracking-tight whitespace-nowrap truncate">
                 Long vs Short Edge
               </h3>
-              <p className="text-xs text-muted-foreground mt-0.5">
+              <p className="text-xs text-muted-foreground mt-0.5 truncate">
                 Directional win rate, net P&amp;L, and profit factor split
               </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-4 flex-1">
             {[
               { title: 'LONG', variant: 'profit', m: analytics.longMetrics },
               { title: 'SHORT', variant: 'loss', m: analytics.shortMetrics },
             ].map(({ title, variant, m }) => (
-              <div key={title} className="rounded-lg border border-border bg-surface-low p-4 flex flex-col justify-between gap-3">
-                <div className="flex items-center justify-between">
+              <div key={title} className="rounded-lg border border-border bg-surface-low p-3 sm:p-4 flex flex-col justify-between gap-2.5 sm:gap-3 min-w-0">
+                <div className="flex items-center justify-between gap-1">
                   <Badge variant={variant}>{title}</Badge>
-                  <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                    {m.totalTrades} trades
+                  <span className="font-mono text-[10px] sm:text-xs text-muted-foreground tabular-nums whitespace-nowrap">
+                    {m.totalTrades}t
                   </span>
                 </div>
-                <div>
-                  <span className="text-[11px] font-semibold text-muted-foreground uppercase">Net P&amp;L</span>
-                  <div className={`text-xl font-mono font-bold tabular-nums mt-0.5 ${m.netPnL >= 0 ? 'text-profit-text' : 'text-loss-text'}`}>
+                <div className="min-w-0">
+                  <span className="text-[10px] sm:text-[11px] font-semibold text-muted-foreground uppercase block whitespace-nowrap">Net P&amp;L</span>
+                  <div className={`text-[15px] sm:text-xl font-mono font-bold tabular-nums mt-0.5 whitespace-nowrap ${m.netPnL >= 0 ? 'text-profit-text' : 'text-loss-text'}`}>
                     {formatCurrency(m.netPnL)}
                   </div>
                 </div>
-                <div className="pt-2.5 border-t border-border grid grid-cols-2 gap-2 text-xs">
-                  <div>
-                    <span className="text-muted-foreground block text-[11px]">Win Rate</span>
-                    <span className="font-mono font-semibold text-foreground tabular-nums">
+                <div className="pt-2 sm:pt-2.5 border-t border-border grid grid-cols-2 gap-1.5 sm:gap-2 text-[11px] sm:text-xs">
+                  <div className="min-w-0">
+                    <span className="text-muted-foreground block text-[10px] sm:text-[11px] whitespace-nowrap">Win Rate</span>
+                    <span className="font-mono font-semibold text-foreground tabular-nums whitespace-nowrap">
                       {m.winRate.toFixed(1)}%
                     </span>
                   </div>
-                  <div>
-                    <span className="text-muted-foreground block text-[11px]">Profit Factor</span>
-                    <span className="font-mono font-semibold text-foreground tabular-nums">
+                  <div className="min-w-0">
+                    <span className="text-muted-foreground block text-[10px] sm:text-[11px] whitespace-nowrap">PF</span>
+                    <span className="font-mono font-semibold text-foreground tabular-nums whitespace-nowrap">
                       {m.profitFactor === Infinity ? '∞' : m.profitFactor ? formatNumber(m.profitFactor) : '—'}
                     </span>
                   </div>
@@ -442,16 +450,16 @@ export function AnalyticsInsights({ trades = [], isLoading = false }) {
         </div>
 
         {/* Session Performance */}
-        <div className="rounded-xl p-6 space-y-5 bg-card border border-border shadow-card">
-          <div className="flex items-center gap-3 pb-4 border-b border-border">
+        <div className="rounded-xl p-4 sm:p-6 space-y-5 bg-card border border-border shadow-card">
+          <div className="flex items-center gap-2.5 sm:gap-3 pb-4 border-b border-border min-w-0">
             <div className="w-9 h-9 rounded-full bg-muted flex items-center justify-center shrink-0">
               <Globe className="w-4 h-4 text-foreground" />
             </div>
-            <div>
-              <h3 className="text-lg font-semibold text-foreground tracking-tight">
+            <div className="min-w-0">
+              <h3 className="text-[15px] sm:text-lg font-semibold text-foreground tracking-tight whitespace-nowrap truncate">
                 Session Performance
               </h3>
-              <p className="text-xs text-muted-foreground mt-0.5">
+              <p className="text-xs text-muted-foreground mt-0.5 truncate">
                 Performance grouped by UTC trading session (based on trade open time)
               </p>
             </div>
@@ -487,16 +495,16 @@ export function AnalyticsInsights({ trades = [], isLoading = false }) {
       {/* 3. Holding Duration + Coin / Symbol Leaderboard */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-stretch">
         {/* Holding Duration */}
-        <div className="rounded-xl p-6 space-y-5 bg-card border border-border shadow-card">
-          <div className="flex items-center gap-3 pb-4 border-b border-border">
+        <div className="rounded-xl p-4 sm:p-6 space-y-5 bg-card border border-border shadow-card">
+          <div className="flex items-center gap-2.5 sm:gap-3 pb-4 border-b border-border min-w-0">
             <div className="w-9 h-9 rounded-full bg-muted flex items-center justify-center shrink-0">
               <Clock className="w-4 h-4 text-foreground" />
             </div>
-            <div>
-              <h3 className="text-lg font-semibold text-foreground tracking-tight">
+            <div className="min-w-0">
+              <h3 className="text-[15px] sm:text-lg font-semibold text-foreground tracking-tight whitespace-nowrap truncate">
                 Holding Duration Edge
               </h3>
-              <p className="text-xs text-muted-foreground mt-0.5">
+              <p className="text-xs text-muted-foreground mt-0.5 truncate">
                 How trade duration (open → close) impacts your win rate &amp; net P&amp;L
               </p>
             </div>
@@ -529,24 +537,37 @@ export function AnalyticsInsights({ trades = [], isLoading = false }) {
         </div>
 
         {/* Coin / Symbol Leaderboard */}
-        <div className="rounded-xl p-6 space-y-5 bg-card border border-border shadow-card">
-          <div className="flex items-center justify-between gap-3 pb-4 border-b border-border">
-            <div className="flex items-center gap-3">
+        <div className="rounded-xl p-4 sm:p-6 space-y-5 bg-card border border-border shadow-card">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 pb-4 border-b border-border">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
               <div className="w-9 h-9 rounded-full bg-muted flex items-center justify-center shrink-0">
                 <Coins className="w-4 h-4 text-foreground" />
               </div>
-              <div>
-                <h3 className="text-lg font-semibold text-foreground tracking-tight">
+              <div className="min-w-0">
+                <h3 className="text-[15px] sm:text-lg font-semibold text-foreground tracking-tight whitespace-nowrap truncate">
                   Coin Performance Leaderboard
                 </h3>
-                <p className="text-xs text-muted-foreground mt-0.5">
+                <p className="text-xs text-muted-foreground mt-0.5 truncate">
                   Pairs ranked by net P&amp;L after fees
                 </p>
               </div>
             </div>
-            <span className="text-xs font-mono text-muted-foreground bg-surface-low px-2.5 py-1 rounded-full border border-border">
-              {analytics.coinRows.length} pairs
-            </span>
+            <div className="flex items-center justify-between gap-2 w-full sm:w-auto sm:ml-auto shrink-0">
+              <span className="text-xs font-mono text-muted-foreground bg-surface-low px-2.5 py-1 rounded-full border border-border whitespace-nowrap">
+                {analytics.coinRows.length} pairs
+              </span>
+              {analytics.coinRows.length > 0 && (
+                <button
+                  type="button"
+                  onClick={scrollCoinTable}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-border bg-surface-low hover:bg-muted text-[11px] font-medium text-foreground transition-colors cursor-pointer sm:hidden"
+                  title="Scroll table horizontally"
+                >
+                  <ArrowLeftRight className="w-3 h-3" aria-hidden="true" />
+                  <span>Scroll table</span>
+                </button>
+              )}
+            </div>
           </div>
 
           {analytics.coinRows.length === 0 ? (
@@ -554,7 +575,7 @@ export function AnalyticsInsights({ trades = [], isLoading = false }) {
               No coin trades found for the selected filters.
             </p>
           ) : (
-            <div className="overflow-x-auto max-h-64 overflow-y-auto rounded-lg border border-border">
+            <div ref={coinTableRef} className="overflow-x-auto max-h-64 overflow-y-auto rounded-lg border border-border">
               <table className="w-full text-left border-collapse text-xs font-sans">
                 <thead className="sticky top-0 bg-surface-low text-muted-foreground uppercase text-[11px] tracking-wider border-b border-border">
                   <tr>
@@ -593,16 +614,16 @@ export function AnalyticsInsights({ trades = [], isLoading = false }) {
       {/* 4. Day-of-Week Edge + Mistake Tag & Discipline Cost */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-stretch">
         {/* Day-of-Week (Mon-Sun) */}
-        <div className="rounded-xl p-6 space-y-5 bg-card border border-border shadow-card">
-          <div className="flex items-center gap-3 pb-4 border-b border-border">
+        <div className="rounded-xl p-4 sm:p-6 space-y-5 bg-card border border-border shadow-card">
+          <div className="flex items-center gap-2.5 sm:gap-3 pb-4 border-b border-border min-w-0">
             <div className="w-9 h-9 rounded-full bg-muted flex items-center justify-center shrink-0">
               <CalendarDays className="w-4 h-4 text-foreground" />
             </div>
-            <div>
-              <h3 className="text-lg font-semibold text-foreground tracking-tight">
+            <div className="min-w-0">
+              <h3 className="text-[15px] sm:text-lg font-semibold text-foreground tracking-tight whitespace-nowrap truncate">
                 Day-of-Week Edge (Mon–Sun)
               </h3>
-              <p className="text-xs text-muted-foreground mt-0.5">
+              <p className="text-xs text-muted-foreground mt-0.5 truncate">
                 Which weekdays generate your best win rate and net P&amp;L
               </p>
             </div>
@@ -635,16 +656,16 @@ export function AnalyticsInsights({ trades = [], isLoading = false }) {
         </div>
 
         {/* Mistake Cost & Plan Discipline */}
-        <div className="rounded-xl p-6 space-y-5 bg-card border border-border shadow-card">
-          <div className="flex items-center gap-3 pb-4 border-b border-border">
+        <div className="rounded-xl p-4 sm:p-6 space-y-5 bg-card border border-border shadow-card">
+          <div className="flex items-center gap-2.5 sm:gap-3 pb-4 border-b border-border min-w-0">
             <div className="w-9 h-9 rounded-full bg-loss-surface text-on-loss-surface flex items-center justify-center shrink-0">
               <AlertOctagon className="w-4 h-4" />
             </div>
-            <div>
-              <h3 className="text-lg font-semibold text-foreground tracking-tight">
+            <div className="min-w-0">
+              <h3 className="text-[15px] sm:text-lg font-semibold text-foreground tracking-tight whitespace-nowrap truncate">
                 Mistake &amp; Discipline Cost
               </h3>
-              <p className="text-xs text-muted-foreground mt-0.5">
+              <p className="text-xs text-muted-foreground mt-0.5 truncate">
                 Rule adherence P&amp;L split and costliest behavioral tags
               </p>
             </div>

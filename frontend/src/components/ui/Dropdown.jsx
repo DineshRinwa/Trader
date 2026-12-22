@@ -57,23 +57,23 @@ export function Dropdown({
         className={cn(
           isField
             ? 'flex h-[42px] w-full items-center justify-between gap-2 rounded-md border border-border bg-surface-low dark:bg-muted px-3.5 py-2 text-[13px] leading-[19px] text-foreground transition-colors hover:border-ring/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring select-none cursor-pointer'
-            : 'inline-flex h-10 items-center gap-2 px-4 py-2 rounded-full border border-border bg-card text-xs sm:text-sm font-medium text-foreground transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring select-none cursor-pointer',
+            : 'inline-flex h-10 items-center justify-between gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-full border border-border bg-card text-xs sm:text-sm font-medium text-foreground transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring select-none cursor-pointer min-w-0',
           isOpen && 'ring-2 ring-ring/25',
           error && 'border-loss',
           isField && className,
           !isField && className
         )}
       >
-        <span className="flex items-center gap-2 min-w-0">
-          {Icon && <Icon className="w-4 h-4 text-muted-foreground shrink-0" aria-hidden="true" />}
+        <span className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+          {Icon && <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-muted-foreground shrink-0" aria-hidden="true" />}
 
           {label && (
-            <span className="text-muted-foreground font-medium">
+            <span className="text-muted-foreground font-medium shrink-0 hidden sm:inline">
               {label}:
             </span>
           )}
 
-          <span className={cn('truncate text-foreground', !selectedOption && isField && 'text-muted-foreground', !isField && 'max-w-[160px]')}>
+          <span className={cn('truncate text-foreground', !selectedOption && isField && 'text-muted-foreground', !isField && 'sm:max-w-[160px]')}>
             {selectedOption ? selectedOption.label : placeholder}
           </span>
         </span>
@@ -85,8 +85,8 @@ export function Dropdown({
         <div
           role="listbox"
           className={cn(
-            'absolute top-full mt-1.5 z-50 rounded-lg border border-border bg-popover text-popover-foreground shadow-popover p-1.5 animate-scale-in outline-none',
-            isField ? 'w-full' : 'min-w-[13rem] w-max max-w-[20rem]',
+            'absolute top-full mt-1.5 z-50 rounded-lg border border-border bg-popover text-popover-foreground shadow-popover p-1.5 animate-scale-in outline-none max-w-[calc(100vw-2rem)]',
+            isField ? 'w-full' : 'min-w-full sm:min-w-[13rem] w-max sm:max-w-[20rem]',
             align === 'right' ? 'right-0' : 'left-0',
             menuClassName
           )}
