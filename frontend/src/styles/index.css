@@ -230,6 +230,15 @@ main:focus-visible,
   to { transform: scaleX(0); }
 }
 
+@keyframes upload-progress-bar {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(250%); }
+}
+
+.animate-upload-progress {
+  animation: upload-progress-bar 1.15s ease-in-out infinite;
+}
+
 .animate-fade-in {
   animation: fade-in 180ms ease-out;
 }

@@ -8,6 +8,7 @@ import {
   Trash2,
   Check,
   X,
+  Image as ImageIcon,
   Tag,
 } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
@@ -73,7 +74,8 @@ export function NotesMacroView({
   });
   const [loading, setLoading] = useState(true);
   const [activeNoteLabel, setActiveNoteLabel] = useState('ALL');
-  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [activeMacroSession, setActiveMacroSession] = useState('ALL');
+  const [noteToDelete, setNoteToDelete] = useState(null);
 
   // 3 Modals: Calendar, Add/Edit Note, Add/Edit Macro
   const [calendarOpen, setCalendarOpen] = useState(false);
@@ -156,6 +158,19 @@ export function NotesMacroView({
     if (activeNoteLabel === 'ALL') return data.notes || [];
     return (data.notes || []).filter((n) => (n.labels || []).includes(activeNoteLabel));
   }, [data.notes, activeNoteLabel]);
+
+  const usedMacroSessions = useMemo(() => {
+    const set = new Set();
+    for (const m of data.macros || []) {
+      if (m.session) set.add(m.session);
+    }
+    return Array.from(set);
+  }, [data.macros]);
+
+  const filteredMacros = useMemo(() => {
+    if (activeMacroSession === 'ALL') return data.macros || [];
+    return (data.macros || []).filter((m) => m.session === activeMacroSession);
+  }, [data.macros, activeMacroSession]);
 
   const openAddNote = () => {
     setEditingNoteId(null);
@@ -267,7 +282,7 @@ export function NotesMacroView({
     setSaving(true);
     try {
       await dayContextService.deleteNote(id);
-      setConfirmDeleteId(null);
+      setNoteToDelete(null);
       toast.success('Note deleted');
       await loadData();
     } catch (err) {
@@ -320,12 +335,14 @@ export function NotesMacroView({
   const handlePickCalendarDate = (dateKey) => {
     setSelectedDate(dateKey);
     setActiveNoteLabel('ALL');
+    setActiveMacroSession('ALL');
     setCalendarOpen(false);
   };
 
   const handleClearDate = () => {
     setSelectedDate('');
     setActiveNoteLabel('ALL');
+    setActiveMacroSession('ALL');
     onClearInitialDate?.();
   };
 
@@ -333,7 +350,7 @@ export function NotesMacroView({
     <div className="space-y-6 animate-fade-in font-sans">
       {/* Header + 3 Top-Right Action Buttons */}
       <section className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-[28px] md:text-[36px] leading-[34px] md:leading-[42px] font-bold tracking-[-0.025em] text-foreground">
             Notes &amp; Macro
           </h1>
@@ -356,30 +373,33 @@ export function NotesMacroView({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-3 sm:flex sm:flex-wrap sm:items-center gap-2 w-full md:w-auto shrink-0">
           <Button
-            variant="outline"
+            variant="primary"
             size="sm"
             icon={CalendarIcon}
             onClick={() => setCalendarOpen(true)}
+            className="w-full sm:w-auto px-2.5 sm:px-4 text-[11px] sm:text-xs"
           >
             Calendar
           </Button>
           {!readOnly && (
             <>
               <Button
-                variant="primary"
+                variant="outline"
                 size="sm"
                 icon={Plus}
                 onClick={openAddNote}
+                className="w-full sm:w-auto px-2.5 sm:px-4 text-[11px] sm:text-xs"
               >
                 Add Note
               </Button>
               <Button
-                variant="secondary"
+                variant="outline"
                 size="sm"
                 icon={Globe}
                 onClick={() => openAddMacro(selectedDate ? data.macros?.[0] || null : null)}
+                className="w-full sm:w-auto px-2.5 sm:px-4 text-[11px] sm:text-xs"
               >
                 Add Macro
               </Button>
@@ -391,12 +411,12 @@ export function NotesMacroView({
       {loading ? (
         <CardGridSkeleton cols={2} count={2} cardHeight="h-64" />
       ) : (
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
           {/* LEFT: Notes Cards */}
-          <section className="space-y-4">
+          <section className="space-y-4 min-w-0">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <StickyNote className="w-4 h-4 text-primary" aria-hidden="true" />
+                <StickyNote className="w-4 h-4 text-foreground" aria-hidden="true" />
                 <h2 className="text-base font-semibold text-foreground tracking-tight">
                   Notes ({filteredNotes.length})
                 </h2>
@@ -406,7 +426,7 @@ export function NotesMacroView({
                   <button
                     type="button"
                     onClick={() => setActiveNoteLabel('ALL')}
-                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium border transition-colors cursor-pointer ${
+                    className={`px-3 py-1 rounded-full text-[11px] font-medium border transition-colors cursor-pointer ${
                       activeNoteLabel === 'ALL'
                         ? 'bg-primary text-primary-foreground border-primary'
                         : 'border-border bg-card text-muted-foreground hover:text-foreground'
@@ -419,7 +439,7 @@ export function NotesMacroView({
                       key={lbl}
                       type="button"
                       onClick={() => setActiveNoteLabel(lbl)}
-                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium border transition-colors cursor-pointer ${
+                      className={`px-3 py-1 rounded-full text-[11px] font-medium border transition-colors cursor-pointer ${
                         activeNoteLabel === lbl
                           ? 'bg-primary text-primary-foreground border-primary'
                           : 'border-border bg-card text-muted-foreground hover:text-foreground'
@@ -445,95 +465,82 @@ export function NotesMacroView({
                 onAction={readOnly ? undefined : openAddNote}
               />
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-4">
                 {filteredNotes.map((note) => {
                   const patternName = note.patternId ? patternMap.get(note.patternId) : null;
+                  const noteImages = Array.isArray(note.images) ? note.images : [];
                   return (
-                    <Card key={note.id} className="p-4 space-y-2.5">
+                    <Card key={note.id} className="rounded-2xl p-4 sm:p-5 space-y-3">
                       <div className="flex items-start justify-between gap-3">
-                        <div className="space-y-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono text-[11px] text-muted-foreground">
+                        <div className="space-y-1 min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                            <span className="font-mono text-xs text-muted-foreground">
                               {formatDate(note.date, 'MMM dd, yyyy')}
                             </span>
                             {patternName && <Badge variant="neutral">{patternName}</Badge>}
                           </div>
-                          <h3 className="text-sm font-semibold text-foreground">{note.title}</h3>
+                          <h3 className="text-sm sm:text-base font-bold text-foreground leading-snug break-words">
+                            {note.title}
+                          </h3>
                         </div>
 
                         {!readOnly && (
-                        <div className="flex items-center gap-1 shrink-0">
-                          {confirmDeleteId === note.id ? (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteNote(note.id)}
-                                disabled={saving}
-                                className="px-2 py-1 rounded-md border border-loss/50 bg-loss-surface text-[11px] font-semibold text-loss-text hover:opacity-90 cursor-pointer"
-                              >
-                                {saving ? '...' : 'Confirm'}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setConfirmDeleteId(null)}
-                                disabled={saving}
-                                className="px-2 py-1 rounded-md border border-border bg-background text-[11px] font-medium text-muted-foreground hover:text-foreground cursor-pointer"
-                              >
-                                Cancel
-                              </button>
-                            </>
-                          ) : (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => openEditNote(note)}
-                                className="p-1.5 rounded-md border border-border hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                                aria-label={`Edit note ${note.title}`}
-                                title="Edit note"
-                              >
-                                <Pencil className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setConfirmDeleteId(note.id)}
-                                disabled={saving}
-                                className="p-1.5 rounded-md border border-border hover:bg-loss-surface text-muted-foreground hover:text-loss-text transition-colors cursor-pointer"
-                                aria-label={`Delete note ${note.title}`}
-                                title="Delete note"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </>
-                          )}
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => openEditNote(note)}
+                            className="w-8 h-8 rounded-full border border-border bg-card hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                            aria-label={`Edit note ${note.title}`}
+                            title="Edit note"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setNoteToDelete(note)}
+                            disabled={saving}
+                            className="w-8 h-8 rounded-full border border-border bg-card hover:bg-loss-surface flex items-center justify-center text-muted-foreground hover:text-loss-text transition-colors cursor-pointer"
+                            aria-label={`Delete note ${note.title}`}
+                            title="Delete note"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </div>
                         )}
                       </div>
 
-                      <p className="text-xs text-foreground/90 whitespace-pre-wrap leading-relaxed">
+                      <p className="text-xs sm:text-[13px] text-muted-foreground whitespace-pre-wrap leading-relaxed break-words">
                         {note.content}
                       </p>
 
-                      {Array.isArray(note.labels) && note.labels.length > 0 && (
+                      {((Array.isArray(note.labels) && note.labels.length > 0) || noteImages.length > 0) && (
                         <div className="flex flex-wrap gap-1.5">
-                          {note.labels.map((lbl) => (
+                          {(note.labels || []).map((lbl) => (
                             <span
                               key={lbl}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-primary/12 text-primary border border-primary/25"
+                              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-surface-low text-foreground border border-border"
                             >
-                              <Tag className="w-2.5 h-2.5" aria-hidden="true" />
+                              <Tag className="w-2.5 h-2.5 text-muted-foreground" aria-hidden="true" />
                               {lbl}
                             </span>
                           ))}
+                          {noteImages.length > 0 && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-surface-low text-muted-foreground border border-border">
+                              <ImageIcon className="w-2.5 h-2.5" aria-hidden="true" />
+                              {noteImages.length} {noteImages.length === 1 ? 'Chart' : 'Charts'}
+                            </span>
+                          )}
                         </div>
                       )}
 
-                      <DayImageThumbnails images={note.images || []} />
+                      <DayImageThumbnails images={noteImages} />
 
                       {note.videoUrl && (
                         <YouTubeThumbnailTrigger
                           url={note.videoUrl}
                           title={note.title || 'Note Video'}
                           variant="thumbnail"
+                          fullWidth
                         />
                       )}
                     </Card>
@@ -544,15 +551,46 @@ export function NotesMacroView({
           </section>
 
           {/* RIGHT: Macro Cards */}
-          <section className="space-y-4">
-            <div className="flex items-center gap-2">
-              <Globe className="w-4 h-4 text-primary" aria-hidden="true" />
-              <h2 className="text-base font-semibold text-foreground tracking-tight">
-                Macro Context ({data.macros?.length || 0})
-              </h2>
+          <section className="space-y-4 min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Globe className="w-4 h-4 text-foreground" aria-hidden="true" />
+                <h2 className="text-base font-semibold text-foreground tracking-tight">
+                  Macro Context ({filteredMacros.length})
+                </h2>
+              </div>
+              {usedMacroSessions.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setActiveMacroSession('ALL')}
+                    className={`px-3 py-1 rounded-full text-[11px] font-medium border transition-colors cursor-pointer ${
+                      activeMacroSession === 'ALL'
+                        ? 'bg-primary text-primary-foreground border-primary'
+                        : 'border-border bg-card text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    All
+                  </button>
+                  {usedMacroSessions.map((session) => (
+                    <button
+                      key={session}
+                      type="button"
+                      onClick={() => setActiveMacroSession(session)}
+                      className={`px-3 py-1 rounded-full text-[11px] font-medium border transition-colors cursor-pointer ${
+                        activeMacroSession === session
+                          ? 'bg-primary text-primary-foreground border-primary'
+                          : 'border-border bg-card text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      {session}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
-            {!data.macros || data.macros.length === 0 ? (
+            {filteredMacros.length === 0 ? (
               <EmptyState
                 icon={Globe}
                 title="No macro context found"
@@ -565,67 +603,77 @@ export function NotesMacroView({
                 onAction={readOnly ? undefined : () => openAddMacro(null)}
               />
             ) : (
-              <div className="space-y-3">
-                {data.macros.map((macro) => (
-                  <Card key={macro.id || macro.date} className="p-4 space-y-2.5">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-[11px] text-muted-foreground">
-                            {formatDate(macro.date, 'MMM dd, yyyy')}
-                          </span>
-                          {macro.volatility && <Badge variant="neutral">{macro.volatility}</Badge>}
-                          {macro.session && <Badge variant="neutral">{macro.session}</Badge>}
+              <div className="space-y-4">
+                {filteredMacros.map((macro) => {
+                  const macroImages = Array.isArray(macro.images) ? macro.images : [];
+                  return (
+                    <Card key={macro.id || macro.date} className="rounded-2xl p-4 sm:p-5 space-y-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="space-y-1 min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                            <span className="font-mono text-xs text-muted-foreground">
+                              {formatDate(macro.date, 'MMM dd, yyyy')}
+                            </span>
+                            {macro.volatility && <Badge variant="neutral">{macro.volatility}</Badge>}
+                            {macro.session && <Badge variant="neutral">{macro.session}</Badge>}
+                          </div>
+                          <h3 className="text-sm sm:text-base font-bold text-foreground leading-snug break-words">
+                            {macro.event || 'Daily Macro Context'}
+                          </h3>
                         </div>
-                        <h3 className="text-sm font-semibold text-foreground">
-                          {macro.event || 'Daily Macro Context'}
-                        </h3>
+
+                        {!readOnly && (
+                        <button
+                          type="button"
+                          onClick={() => openAddMacro(macro)}
+                          className="w-8 h-8 rounded-full border border-border bg-card hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
+                          aria-label={`Edit macro for ${macro.date}`}
+                          title="Edit macro"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        )}
                       </div>
 
-                      {!readOnly && (
-                      <button
-                        type="button"
-                        onClick={() => openAddMacro(macro)}
-                        className="p-1.5 rounded-md border border-border hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
-                        aria-label={`Edit macro for ${macro.date}`}
-                        title="Edit macro"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
+                      {macro.summary && (
+                        <p className="text-xs sm:text-[13px] text-muted-foreground whitespace-pre-wrap leading-relaxed break-words">
+                          {macro.summary}
+                        </p>
                       )}
-                    </div>
 
-                    {macro.summary && (
-                      <p className="text-xs text-foreground/90 whitespace-pre-wrap leading-relaxed">
-                        {macro.summary}
-                      </p>
-                    )}
+                      {((Array.isArray(macro.labels) && macro.labels.length > 0) || macroImages.length > 0) && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {(macro.labels || []).map((lbl) => (
+                            <span
+                              key={lbl}
+                              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-surface-low text-foreground border border-border"
+                            >
+                              <Tag className="w-2.5 h-2.5 text-muted-foreground" aria-hidden="true" />
+                              {lbl}
+                            </span>
+                          ))}
+                          {macroImages.length > 0 && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-surface-low text-muted-foreground border border-border">
+                              <ImageIcon className="w-2.5 h-2.5" aria-hidden="true" />
+                              {macroImages.length} {macroImages.length === 1 ? 'Image' : 'Images'}
+                            </span>
+                          )}
+                        </div>
+                      )}
 
-                    {Array.isArray(macro.labels) && macro.labels.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {macro.labels.map((lbl) => (
-                          <span
-                            key={lbl}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-primary/12 text-primary border border-primary/25"
-                          >
-                            <Tag className="w-2.5 h-2.5" aria-hidden="true" />
-                            {lbl}
-                          </span>
-                        ))}
-                      </div>
-                    )}
+                      <DayImageThumbnails images={macroImages} />
 
-                    <DayImageThumbnails images={macro.images || []} />
-
-                    {macro.videoUrl && (
-                      <YouTubeThumbnailTrigger
-                        url={macro.videoUrl}
-                        title={macro.event || `Macro Context (${macro.date})`}
-                        variant="thumbnail"
-                      />
-                    )}
-                  </Card>
-                ))}
+                      {macro.videoUrl && (
+                        <YouTubeThumbnailTrigger
+                          url={macro.videoUrl}
+                          title={macro.event || `Macro Context (${macro.date})`}
+                          variant="thumbnail"
+                          fullWidth
+                        />
+                      )}
+                    </Card>
+                  );
+                })}
               </div>
             )}
           </section>
@@ -639,8 +687,8 @@ export function NotesMacroView({
         title="Select Date"
         maxWidth="max-w-3xl"
       >
-        <div className="overflow-y-auto px-1.5 pt-3 pb-1">
-          <CalendarView trades={trades} onSelectDate={handlePickCalendarDate} />
+        <div className="overflow-y-auto pt-1">
+          <CalendarView trades={trades} onSelectDate={handlePickCalendarDate} embedded />
         </div>
       </Modal>
 
@@ -704,6 +752,7 @@ export function NotesMacroView({
             subFolder={buildNoteSubFolder(noteForm.title)}
             images={noteForm.images}
             onChange={(images) => setNoteForm((prev) => ({ ...prev, images }))}
+            uploading={saving}
           />
 
           <YouTubeVideoInput
@@ -795,6 +844,7 @@ export function NotesMacroView({
             sessionName="MACRO_CONTEXT"
             images={macroForm.images}
             onChange={(images) => setMacroForm((prev) => ({ ...prev, images }))}
+            uploading={saving}
           />
 
           <YouTubeVideoInput
@@ -812,6 +862,61 @@ export function NotesMacroView({
             </Button>
           </div>
         </form>
+      </Modal>
+
+      {/* 4. Delete Note Confirmation Modal */}
+      <Modal
+        isOpen={Boolean(noteToDelete)}
+        onClose={() => {
+          if (!saving) setNoteToDelete(null);
+        }}
+        title="Delete Note"
+        maxWidth="max-w-md"
+      >
+        <div className="space-y-4">
+          <div className="flex items-start gap-3">
+            <span className="w-9 h-9 rounded-full bg-loss-surface text-loss-text flex items-center justify-center shrink-0">
+              <Trash2 className="w-4 h-4" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 space-y-1">
+              <p className="text-sm font-medium text-foreground break-words">
+                Are you sure you want to delete{' '}
+                <span className="font-semibold">
+                  &ldquo;{noteToDelete?.title || 'this note'}&rdquo;
+                </span>
+                ?
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {noteToDelete?.date
+                  ? `${formatDate(noteToDelete.date, 'MMM dd, yyyy')} · `
+                  : ''}
+                This action cannot be undone.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setNoteToDelete(null)}
+              disabled={saving}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              size="sm"
+              icon={Trash2}
+              onClick={() => noteToDelete && handleDeleteNote(noteToDelete.id)}
+              isLoading={saving}
+            >
+              Delete Note
+            </Button>
+          </div>
+        </div>
       </Modal>
     </div>
   );

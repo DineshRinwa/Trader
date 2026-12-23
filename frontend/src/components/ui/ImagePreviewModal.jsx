@@ -49,9 +49,19 @@ export function ImagePreviewModal({
 
   const titleText = activeImage.fileName || activeImage.name || defaultTitle;
   const displayTitle = canNavigate ? `${titleText} (${safeIndex + 1} / ${images.length})` : titleText;
+  const modalTitle = (
+    <span className="flex items-center gap-2 min-w-0" title={displayTitle}>
+      <span className="truncate">{titleText}</span>
+      {canNavigate && (
+        <span className="shrink-0 text-sm font-normal text-muted-foreground tabular-nums">
+          ({safeIndex + 1} / {images.length})
+        </span>
+      )}
+    </span>
+  );
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={displayTitle} maxWidth="max-w-4xl">
+    <Modal isOpen={isOpen} onClose={onClose} title={modalTitle} maxWidth="max-w-4xl">
       <div className="space-y-3">
         <div className="relative rounded-lg bg-background border border-border overflow-auto max-h-[72vh] flex items-center justify-center">
           <img

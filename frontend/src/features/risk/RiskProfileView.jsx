@@ -184,7 +184,7 @@ export function RiskProfileView({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto">
           <Dropdown
             label="Strategy"
             value={selectedStrategyId}
@@ -192,7 +192,7 @@ export function RiskProfileView({
             options={strategyOptions}
             icon={Layers}
             placeholder="All Strategies"
-            className="min-w-[195px]"
+            className="w-full sm:w-auto sm:min-w-[180px]"
             listClassName="max-h-[204px]"
           />
           <Dropdown
@@ -202,7 +202,7 @@ export function RiskProfileView({
             options={periodOptions}
             icon={Clock}
             placeholder="Select Period"
-            className="min-w-[165px]"
+            className="w-full sm:w-auto sm:min-w-[155px]"
           />
           <Dropdown
             label="Sort"
@@ -211,12 +211,12 @@ export function RiskProfileView({
             options={SORT_OPTIONS}
             icon={ArrowUpDown}
             placeholder="Default Order"
-            className="min-w-[175px]"
+            className="w-full sm:w-auto sm:min-w-[165px]"
           />
           <button
             type="button"
             onClick={() => setAlertsOnly((v) => !v)}
-            className={`inline-flex h-10 items-center gap-1.5 px-3.5 rounded-full border text-xs font-semibold transition-colors cursor-pointer ${
+            className={`inline-flex h-10 w-full sm:w-auto items-center justify-center gap-1.5 px-3.5 rounded-full border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
               alertsOnly
                 ? 'bg-loss-surface text-on-loss-surface border-loss/40'
                 : 'bg-card text-foreground border-border hover:bg-muted'
@@ -319,14 +319,14 @@ export function RiskProfileView({
             return (
               <Card
                 key={pattern.id}
-                className={`h-full rounded-xl bg-card border border-border p-6 shadow-card flex flex-col justify-between gap-4 font-sans transition-shadow hover:shadow-md ${
+                className={`h-full rounded-2xl bg-card border border-border p-4 sm:p-6 shadow-card flex flex-col justify-between gap-4 font-sans transition-shadow hover:shadow-md ${
                   pattern.isArchived ? 'opacity-65 border-dashed' : ''
                 }`}
               >
                 <div className="flex flex-col gap-4">
                   {/* Card Header */}
-                  <div className="flex items-start justify-between gap-4 pb-3 border-b border-border/70">
-                    <div className="flex items-start gap-3 min-w-0">
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 sm:gap-3 pb-3 border-b border-border/70">
+                    <div className="flex items-start gap-2.5 sm:gap-3 min-w-0">
                       <span className={`inline-flex items-center justify-center w-9 h-9 rounded-full shrink-0 mt-0.5 ${
                         metrics.expectancy > 0
                           ? 'bg-profit-surface text-profit-text'
@@ -335,14 +335,14 @@ export function RiskProfileView({
                           : 'bg-muted text-foreground'
                       }`}>
                         {metrics.expectancy < 0 ? (
-                          <TrendingDown className="w-[18px] h-[18px]" aria-hidden="true" />
+                          <TrendingDown className="w-4 h-4 sm:w-[18px] sm:h-[18px]" aria-hidden="true" />
                         ) : (
-                          <TrendingUp className="w-[18px] h-[18px]" aria-hidden="true" />
+                          <TrendingUp className="w-4 h-4 sm:w-[18px] sm:h-[18px]" aria-hidden="true" />
                         )}
                       </span>
-                      <div className="flex flex-col gap-2 min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h2 className="text-[20px] leading-[26px] tracking-[-0.015em] font-semibold text-foreground truncate">
+                      <div className="flex flex-col gap-1.5 sm:gap-2 min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                          <h2 className="text-base sm:text-[20px] sm:leading-[26px] tracking-[-0.015em] font-semibold text-foreground break-words">
                             {pattern.name}
                           </h2>
                           <Badge variant={healthBadge.variant} className="text-[11px]">
@@ -371,11 +371,11 @@ export function RiskProfileView({
                       </div>
                     </div>
 
-                    <div className="text-right shrink-0 rounded-lg bg-surface-low dark:bg-muted/70 border border-border/60 px-3 py-2">
-                      <span className="text-[10px] leading-[14px] tracking-[0.04em] font-semibold text-muted-foreground uppercase block">
+                    <div className="rounded-lg bg-surface-low dark:bg-muted/70 border border-border/60 px-3 py-2 flex sm:flex-col items-center sm:items-end justify-between gap-1 shrink-0">
+                      <span className="text-[10px] leading-[14px] tracking-[0.04em] font-semibold text-muted-foreground uppercase">
                         Default Risk
                       </span>
-                      <span className="text-[17px] leading-[22px] tracking-[-0.01em] font-semibold text-foreground tabular-nums">
+                      <span className="text-sm sm:text-[17px] sm:leading-[22px] tracking-[-0.01em] font-semibold text-foreground tabular-nums">
                         <AnimatedNumber value={defaultRiskAmount} formatter={formatCurrency} duration={550} />
                       </span>
                     </div>
@@ -408,8 +408,8 @@ export function RiskProfileView({
                   )}
 
                   {/* 3x2 Metrics Grid */}
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                    <div className="rounded-lg bg-surface-low dark:bg-muted/70 border border-border/60 p-3.5 flex flex-col gap-1">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-2.5">
+                    <div className="rounded-xl bg-surface-low dark:bg-muted/70 border border-border/60 p-3 sm:p-3.5 flex flex-col gap-1">
                       <span className="text-[10px] leading-[14px] tracking-[0.04em] font-semibold text-muted-foreground uppercase">
                         Expectancy / Trade
                       </span>
@@ -480,14 +480,25 @@ export function RiskProfileView({
                       </span>
                     </div>
 
-                    <div className="rounded-lg bg-surface-low dark:bg-muted/70 border border-border/60 p-3.5 flex flex-col gap-1">
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="text-[10px] leading-[14px] tracking-[0.04em] font-semibold text-muted-foreground uppercase">
-                          Losing Streak
+                    <div className="rounded-xl bg-surface-low dark:bg-muted/70 border border-border/60 p-3 sm:p-3.5 flex flex-col gap-1">
+                      <span className="text-[10px] leading-[14px] tracking-[0.04em] font-semibold text-muted-foreground uppercase truncate">
+                        Losing Streak
+                      </span>
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`text-base sm:text-[18px] leading-[24px] tracking-[-0.01em] font-semibold tabular-nums whitespace-nowrap ${
+                            metrics.longestLosingStreak >= 4 ? 'text-loss-text' : 'text-foreground'
+                          }`}
+                        >
+                          <AnimatedNumber
+                            value={metrics.longestLosingStreak}
+                            formatter={(v) => `Max ${Math.round(v)}`}
+                            duration={550}
+                          />
                         </span>
                         {metrics.totalTrades > 0 && (
                           <span
-                            className={`font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded-full tabular-nums ${
+                            className={`font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded-full tabular-nums whitespace-nowrap shrink-0 ${
                               metrics.currentLosingStreak >= 2
                                 ? 'bg-loss-surface text-on-loss-surface'
                                 : 'bg-muted text-muted-foreground'
@@ -497,17 +508,6 @@ export function RiskProfileView({
                           </span>
                         )}
                       </div>
-                      <span
-                        className={`text-[18px] leading-[24px] tracking-[-0.01em] font-semibold tabular-nums ${
-                          metrics.longestLosingStreak >= 4 ? 'text-loss-text' : 'text-foreground'
-                        }`}
-                      >
-                        <AnimatedNumber
-                          value={metrics.longestLosingStreak}
-                          formatter={(v) => `Max ${Math.round(v)}`}
-                          duration={550}
-                        />
-                      </span>
                     </div>
                   </div>
 
@@ -548,12 +548,12 @@ export function RiskProfileView({
                   )}
 
                   {/* 5R Drawdown Budget Progress */}
-                  <div className="rounded-lg bg-surface-low dark:bg-muted/50 border border-border/60 px-3.5 py-2.5 space-y-1.5">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-semibold text-muted-foreground uppercase tracking-[0.03em]">
+                  <div className="rounded-xl bg-surface-low dark:bg-muted/50 border border-border/60 px-3.5 py-2.5 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="font-semibold text-muted-foreground uppercase tracking-[0.03em] truncate min-w-0">
                         5R Drawdown Budget
                       </span>
-                      <span className="font-mono text-foreground tabular-nums">
+                      <span className="font-mono text-foreground tabular-nums whitespace-nowrap shrink-0">
                         {formatCurrency(-Math.abs(metrics.maxDrawdown))} / {formatCurrency(-strategyDdThreshold)}
                       </span>
                     </div>
@@ -567,32 +567,30 @@ export function RiskProfileView({
                 </div>
 
                 {/* Safe Sizing & Entry / Stop Rules Footer */}
-                <div className="rounded-lg bg-surface-low dark:bg-muted/50 border border-border p-3.5 flex flex-col gap-2 text-[13px] leading-[19px] text-muted-foreground">
-                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border text-xs">
-                    <span>
-                      <strong className="text-foreground">Safe Sizing (Half-Kelly):</strong>{' '}
-                      <span className="font-mono font-semibold text-foreground tabular-nums">
-                        {halfKellyPct
-                          ? `${halfKellyPct.toFixed(2)}% / trade${halfKellyUsd ? ` (~${formatCurrency(halfKellyUsd)})` : ''}`
-                          : 'Need 5+ trades & edge'}
-                      </span>
-                    </span>
+                <div className="rounded-xl bg-surface-low dark:bg-muted/50 border border-border p-3.5 flex flex-col gap-1.5 text-[12px] sm:text-[13px] leading-[18px] sm:leading-[19px] text-muted-foreground">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <strong className="text-foreground truncate">Safe Sizing (Half-Kelly)</strong>
                     {onSelectStrategyAnalytics ? (
                       <button
                         type="button"
                         onClick={() => onSelectStrategyAnalytics(pattern.id)}
-                        className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-primary hover:underline tabular-nums cursor-pointer"
+                        className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-primary hover:underline tabular-nums whitespace-nowrap shrink-0 cursor-pointer"
                         title="Open Analytics filtered by this strategy"
                       >
                         <span>{metrics.totalTrades} trades · Analytics</span>
                         <ArrowUpRight className="w-3 h-3" aria-hidden="true" />
                       </button>
                     ) : (
-                      <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                      <span className="font-mono text-[11px] text-muted-foreground tabular-nums whitespace-nowrap shrink-0">
                         {metrics.totalTrades} trades recorded
                       </span>
                     )}
                   </div>
+                  <p className="font-mono text-xs font-semibold text-foreground tabular-nums pb-1 border-b border-border/70">
+                    {halfKellyPct
+                      ? `${halfKellyPct.toFixed(2)}% / trade${halfKellyUsd ? ` (~${formatCurrency(halfKellyUsd)})` : ''}`
+                      : 'Need 5+ trades & edge'}
+                  </p>
                   <p className="line-clamp-2">
                     <span className="font-semibold text-foreground">Entry:</span>{' '}
                     {pattern.entryRules || 'Not specified'}

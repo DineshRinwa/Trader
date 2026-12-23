@@ -45,12 +45,12 @@ function formatPrice(val) {
 
 function ReportField({ label, value, mono = false }) {
   return (
-    <div className="rounded-md bg-surface-low dark:bg-muted/60 border border-border p-3.5 space-y-1">
-      <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+    <div className="rounded-xl bg-surface-low dark:bg-muted/60 border border-border p-3 sm:p-3.5 space-y-1 min-w-0">
+      <span className="block text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-muted-foreground truncate">
         {label}
       </span>
       <p
-        className={`text-[13px] leading-[19px] text-foreground whitespace-pre-wrap ${
+        className={`text-xs sm:text-[13px] leading-[18px] sm:leading-[19px] text-foreground whitespace-pre-wrap break-words ${
           mono ? 'font-mono tabular-nums' : ''
         }`}
       >
@@ -63,7 +63,7 @@ function ReportField({ label, value, mono = false }) {
 function ReadOnlyGallery({ title, images = [], onPreview }) {
   if (!images || images.length === 0) {
     return (
-      <div className="rounded-md border border-dashed border-border bg-surface-low/50 dark:bg-muted/30 px-4 py-3 text-xs text-muted-foreground">
+      <div className="rounded-xl border border-dashed border-border bg-surface-low/50 dark:bg-muted/30 px-4 py-3 text-xs text-muted-foreground">
         {title}: No charts attached.
       </div>
     );
@@ -74,17 +74,17 @@ function ReadOnlyGallery({ title, images = [], onPreview }) {
       <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
         {title} ({images.length})
       </span>
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        {images.map((img) => (
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
+        {images.map((img, idx) => (
           <button
-            key={img.id || img.url}
+            key={img.id || img.url || idx}
             type="button"
-            onClick={() => onPreview(img)}
-            className="group relative rounded-md overflow-hidden border border-border bg-surface-low dark:bg-muted aspect-video cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            onClick={() => onPreview(images, idx)}
+            className="group relative rounded-xl overflow-hidden border border-border bg-surface-low dark:bg-muted aspect-video cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <img
               src={img.url}
-              alt={img.name || title}
+              alt={img.name || img.fileName || title}
               loading="lazy"
               className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-150"
             />
@@ -100,8 +100,12 @@ export function JournalReportView({
   strategyName = '—',
   completedTradeDetails = null,
 }) {
-  const [previewImg, setPreviewImg] = useState(null);
+  const [previewState, setPreviewState] = useState({ images: [], index: 0, open: false });
   const [copied, setCopied] = useState(false);
+
+  const openGalleryPreview = (images, index = 0) => {
+    setPreviewState({ images, index, open: true });
+  };
 
   const handleCopyMarkdown = async () => {
     if (!journal) return;
@@ -118,11 +122,11 @@ export function JournalReportView({
 
   if (!journal || !journal.symbol) {
     return (
-      <div className="rounded-xl bg-card border border-border shadow-card p-12 text-center space-y-2">
+      <div className="rounded-2xl bg-card border border-border shadow-card p-8 sm:p-12 text-center space-y-2">
         <FileText className="w-8 h-8 text-muted-foreground mx-auto opacity-50" />
         <p className="text-sm font-semibold text-foreground">No Saved Trade Journal Selected</p>
         <p className="text-xs text-muted-foreground">
-          Select any saved journal from the list on the left to view its report.
+          Select any saved journal from the list to view its report.
         </p>
       </div>
     );
@@ -139,37 +143,37 @@ export function JournalReportView({
     : '—';
 
   return (
-    <article className="rounded-xl bg-card border border-border shadow-card p-6 sm:p-10 space-y-8 font-sans">
+    <article className="rounded-2xl bg-card border border-border shadow-card p-4 sm:p-8 lg:p-10 space-y-6 sm:space-y-8 font-sans">
       {/* Document Report Header */}
-      <header className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-6 border-b border-border">
-        <div className="space-y-2">
+      <header className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-5 sm:pb-6 border-b border-border">
+        <div className="space-y-2 min-w-0">
           <div className="text-[11px] font-mono font-semibold uppercase tracking-[0.08em] text-muted-foreground">
             Nag Funds · Trade Journal Report
           </div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h2 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-xl sm:text-3xl font-bold text-foreground tracking-tight">
               {journal.symbol}
             </h2>
             <Badge variant={journal.side === 'LONG' ? 'profit' : 'loss'}>{journal.side}</Badge>
-            <span className="text-xs font-mono px-3 py-1 rounded-full bg-muted text-muted-foreground">
+            <span className="text-[11px] sm:text-xs font-mono px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-muted text-muted-foreground">
               {journal.orderType}
             </span>
             {completedTradeDetails?.tradeMode && (
-              <span className="text-xs font-medium px-3 py-1 rounded-full bg-muted text-foreground">
+              <span className="text-[11px] sm:text-xs font-medium px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-muted text-foreground">
                 {completedTradeDetails.tradeMode}
               </span>
             )}
             {completedTradeDetails?.leverageNum && (
-              <span className="text-xs font-mono font-semibold px-3 py-1 rounded-full bg-muted text-foreground">
+              <span className="text-[11px] sm:text-xs font-mono font-semibold px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-muted text-foreground">
                 {completedTradeDetails.leverageNum}x
               </span>
             )}
             {completedTradeDetails?.isLiquidated && (
-              <span className="text-xs font-mono font-semibold uppercase px-3 py-1 rounded-full bg-loss-surface text-on-loss-surface">
+              <span className="text-[11px] sm:text-xs font-mono font-semibold uppercase px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-loss-surface text-on-loss-surface">
                 LIQUIDATED
               </span>
             )}
-            <span className="text-xs font-semibold px-3 py-1 rounded-full bg-surface-low dark:bg-muted border border-border text-foreground">
+            <span className="text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-surface-low dark:bg-muted border border-border text-foreground">
               {journal.status}
             </span>
             {typeof journal.followedPlan === 'boolean' && (
@@ -185,13 +189,14 @@ export function JournalReportView({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 self-start shrink-0 print:hidden">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto self-start shrink-0 print:hidden">
           <Button
             type="button"
             variant="secondary"
             size="sm"
             icon={copied ? Check : Copy}
             onClick={handleCopyMarkdown}
+            className="w-full sm:w-auto"
           >
             {copied ? 'Copied' : 'Copy Markdown'}
           </Button>
@@ -201,6 +206,7 @@ export function JournalReportView({
             size="sm"
             icon={Printer}
             onClick={() => window.print()}
+            className="w-full sm:w-auto"
           >
             Print Report
           </Button>
@@ -245,9 +251,9 @@ export function JournalReportView({
         </div>
 
         {completedTradeDetails && (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
             {/* Outcome & Timing */}
-            <div className="rounded-md bg-surface-low dark:bg-muted/60 border border-border p-3.5 space-y-1">
+            <div className="rounded-xl bg-surface-low dark:bg-muted/60 border border-border p-3 sm:p-3.5 space-y-1 min-w-0">
               <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Net Profit / Loss
               </span>
@@ -286,9 +292,9 @@ export function JournalReportView({
             />
             <ReportField
               label="Fees (Open + Close)"
-              value={`$${Number(completedTradeDetails.fees || 0).toFixed(2)} (O: $${Number(
+              value={`$${Number(completedTradeDetails.fees || 0).toFixed(2)}\nO: $${Number(
                 completedTradeDetails.openFee || 0
-              ).toFixed(2)} · C: $${Number(completedTradeDetails.closeFee || 0).toFixed(2)})`}
+              ).toFixed(2)} · C: $${Number(completedTradeDetails.closeFee || 0).toFixed(2)}`}
               mono
             />
           </div>
@@ -312,7 +318,7 @@ export function JournalReportView({
         <ReadOnlyGallery
           title="Pre-Trade Chart Screenshots"
           images={journal.preImages}
-          onPreview={setPreviewImg}
+          onPreview={openGalleryPreview}
         />
       </section>
 
@@ -333,7 +339,7 @@ export function JournalReportView({
         <ReadOnlyGallery
           title="SL / Monitoring Chart Screenshots"
           images={journal.slImages}
-          onPreview={setPreviewImg}
+          onPreview={openGalleryPreview}
         />
       </section>
 
@@ -368,14 +374,16 @@ export function JournalReportView({
         <ReadOnlyGallery
           title="TP / Post-Trade Chart Screenshots"
           images={journal.tpImages}
-          onPreview={setPreviewImg}
+          onPreview={openGalleryPreview}
         />
       </section>
 
       <ImagePreviewModal
-        isOpen={Boolean(previewImg)}
-        onClose={() => setPreviewImg(null)}
-        image={previewImg}
+        isOpen={previewState.open}
+        onClose={() => setPreviewState((prev) => ({ ...prev, open: false }))}
+        images={previewState.images}
+        currentIndex={previewState.index}
+        onChangeIndex={(nextIdx) => setPreviewState((prev) => ({ ...prev, index: nextIdx }))}
         defaultTitle="Chart Preview"
       />
     </article>

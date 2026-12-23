@@ -12,7 +12,6 @@ import {
   Moon,
   User,
   Power,
-  Wallet,
 } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
 import { useAuth } from '@/context/AuthContext';
@@ -100,8 +99,30 @@ export function TopHeader({
       }
     }, 1000);
 
-    return () => clearInterval(interval);
+    const rawEquity = bybitStatus.balance?.totalEquityUsdt ?? bybitStatus.balance?.totalEquity;
+  const fullEquityText = rawEquity != null ? formatUsdt(rawEquity) : 'Live';
+  const compactEquityText = (() => {
+    if (rawEquity == null) return 'Live';
+    const n = Number(rawEquity);
+    if (!Number.isFinite(n)) return 'Live';
+    if (Math.abs(n) >= 1000000) return `$${(n / 1000000).toFixed(2)}M`;
+    if (Math.abs(n) >= 1000) return `$${(n / 1000).toFixed(1)}k`;
+    return `$${n.toFixed(2)}`;
+  })();
+
+  return () => clearInterval(interval);
   }, [fetchBybitStatus, lastSyncAt]);
+
+  const rawEquity = bybitStatus.balance?.totalEquityUsdt ?? bybitStatus.balance?.totalEquity;
+  const fullEquityText = rawEquity != null ? formatUsdt(rawEquity) : 'Live';
+  const compactEquityText = (() => {
+    if (rawEquity == null) return 'Live';
+    const n = Number(rawEquity);
+    if (!Number.isFinite(n)) return 'Live';
+    if (Math.abs(n) >= 1000000) return `$${(n / 1000000).toFixed(2)}M`;
+    if (Math.abs(n) >= 1000) return `$${(n / 1000).toFixed(1)}k`;
+    return `$${n.toFixed(2)}`;
+  })();
 
   return (
     <>
@@ -133,7 +154,18 @@ export function TopHeader({
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
-            return (
+            const rawEquity = bybitStatus.balance?.totalEquityUsdt ?? bybitStatus.balance?.totalEquity;
+  const fullEquityText = rawEquity != null ? formatUsdt(rawEquity) : 'Live';
+  const compactEquityText = (() => {
+    if (rawEquity == null) return 'Live';
+    const n = Number(rawEquity);
+    if (!Number.isFinite(n)) return 'Live';
+    if (Math.abs(n) >= 1000000) return `$${(n / 1000000).toFixed(2)}M`;
+    if (Math.abs(n) >= 1000) return `$${(n / 1000).toFixed(1)}k`;
+    return `$${n.toFixed(2)}`;
+  })();
+
+  return (
               <button
                 key={item.id}
                 type="button"
@@ -157,16 +189,21 @@ export function TopHeader({
             <button
               type="button"
               onClick={toggleNotch}
-              aria-label="Show live Bybit balance"
+              aria-label={`Live Bybit balance: ${fullEquityText}`}
               aria-expanded={notchOpen}
-              title="Show live Bybit balance"
-              className="relative inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-card text-foreground border border-border hover:bg-muted transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring shrink-0"
+              title={`Bybit Live: ${fullEquityText}`}
+              className="inline-flex items-center gap-1.5 sm:gap-2 h-9 sm:h-10 px-2.5 sm:px-3.5 rounded-full bg-card text-foreground border border-border hover:bg-muted transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring shrink-0"
             >
-              <Wallet className="w-4 h-4 sm:w-[18px] sm:h-[18px]" aria-hidden="true" />
               <span
-                className="absolute top-1 right-1 sm:top-1.5 sm:right-1.5 w-2 h-2 rounded-full bg-profit ring-2 ring-card"
+                className="w-2 h-2 rounded-full bg-profit animate-pulse shrink-0"
                 aria-hidden="true"
               />
+              <span className="font-mono text-[11px] sm:text-xs font-semibold tabular-nums whitespace-nowrap xl:hidden">
+                {compactEquityText}
+              </span>
+              <span className="hidden xl:inline font-mono text-xs font-semibold tabular-nums whitespace-nowrap">
+                {fullEquityText}
+              </span>
             </button>
           )}
 
@@ -252,7 +289,18 @@ export function TopHeader({
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
-          return (
+          const rawEquity = bybitStatus.balance?.totalEquityUsdt ?? bybitStatus.balance?.totalEquity;
+  const fullEquityText = rawEquity != null ? formatUsdt(rawEquity) : 'Live';
+  const compactEquityText = (() => {
+    if (rawEquity == null) return 'Live';
+    const n = Number(rawEquity);
+    if (!Number.isFinite(n)) return 'Live';
+    if (Math.abs(n) >= 1000000) return `$${(n / 1000000).toFixed(2)}M`;
+    if (Math.abs(n) >= 1000) return `$${(n / 1000).toFixed(1)}k`;
+    return `$${n.toFixed(2)}`;
+  })();
+
+  return (
             <button
               key={item.id}
               type="button"

@@ -208,46 +208,48 @@ export function ProfileView({
       {drive.checking && bybit.checking ? (
         <CardGridSkeleton cols={2} count={2} cardHeight="h-52" />
       ) : (
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
         {/* Google Drive Connection Card */}
-        <Card className="p-6 space-y-5">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <span className="w-10 h-10 rounded-full bg-muted flex items-center justify-center text-foreground shrink-0">
-                <HardDrive className="w-5 h-5" aria-hidden="true" />
-              </span>
-              <div>
-                <h2 className="text-base font-semibold text-foreground tracking-tight">
-                  Google Drive Storage
-                </h2>
-                <p className="text-xs text-muted-foreground">
-                  Stores Trade Journal, Day Notes, and Macro chart screenshots privately.
-                </p>
+        <Card className="rounded-2xl p-4 sm:p-6 flex flex-col justify-between gap-4 sm:gap-5">
+          <div className="space-y-4 sm:space-y-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start sm:items-center gap-3 min-w-0">
+                <span className="w-10 h-10 rounded-full bg-muted flex items-center justify-center text-foreground shrink-0">
+                  <HardDrive className="w-5 h-5" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="text-base font-semibold text-foreground tracking-tight">
+                    Google Drive Storage
+                  </h2>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Stores Trade Journal, Day Notes, and Macro chart screenshots privately.
+                  </p>
+                </div>
               </div>
+              <Badge variant={drive.connected ? 'profit' : 'loss'} className="shrink-0 whitespace-nowrap">
+                {drive.checking ? 'Checking...' : drive.connected ? 'Connected' : 'Not Connected'}
+              </Badge>
             </div>
-            <Badge variant={drive.connected ? 'profit' : 'loss'}>
-              {drive.checking ? 'Checking...' : drive.connected ? 'Connected' : 'Not Connected'}
-            </Badge>
-          </div>
 
-          <div className="rounded-lg border border-border bg-surface-low p-3.5 text-xs space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-muted-foreground">Sync Status</span>
-              <span className="font-medium text-foreground">
-                {drive.connected ? 'Active — ready to upload & stream charts' : 'Authorization required'}
-              </span>
-            </div>
-            {drive.folderId && (
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-muted-foreground">Root Folder ID</span>
-                <span className="font-mono text-foreground truncate max-w-[220px]" title={drive.folderId}>
-                  {drive.folderId}
+            <div className="rounded-xl border border-border bg-surface-low divide-y divide-border text-xs">
+              <div className="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-0.5 sm:gap-2">
+                <span className="text-muted-foreground shrink-0">Sync Status</span>
+                <span className="font-medium text-foreground">
+                  {drive.connected ? 'Active — ready to upload & stream charts' : 'Authorization required'}
                 </span>
               </div>
-            )}
+              {drive.folderId && (
+                <div className="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-0.5 sm:gap-2">
+                  <span className="text-muted-foreground shrink-0">Root Folder ID</span>
+                  <span className="font-mono text-foreground truncate max-w-full sm:max-w-[240px]" title={drive.folderId}>
+                    {drive.folderId}
+                  </span>
+                </div>
+              )}
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 pt-1">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 pt-1">
             {drive.connected ? (
               <>
                 <Button
@@ -256,6 +258,7 @@ export function ProfileView({
                   icon={CloudUpload}
                   onClick={handleDriveBackup}
                   isLoading={backingUp}
+                  className="col-span-2 sm:col-span-1 w-full sm:w-auto"
                 >
                   {backingUp ? 'Uploading...' : 'Backup to Google Drive'}
                 </Button>
@@ -265,8 +268,9 @@ export function ProfileView({
                   icon={Link2}
                   onClick={handleConnectDrive}
                   isLoading={busy}
+                  className="w-full sm:w-auto"
                 >
-                  Reconnect Google Drive
+                  Reconnect Drive
                 </Button>
                 <Button
                   variant="danger"
@@ -274,6 +278,7 @@ export function ProfileView({
                   icon={Unlink}
                   onClick={handleDisconnectDrive}
                   isLoading={busy}
+                  className="w-full sm:w-auto"
                 >
                   Disconnect
                 </Button>
@@ -285,6 +290,7 @@ export function ProfileView({
                 icon={Link2}
                 onClick={handleConnectDrive}
                 isLoading={busy}
+                className="col-span-2 sm:col-span-1 w-full sm:w-auto"
               >
                 Connect Google Drive
               </Button>
@@ -293,62 +299,65 @@ export function ProfileView({
         </Card>
 
         {/* Account & Exchange Summary Card */}
-        <Card className="p-6 space-y-5">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <span className="w-10 h-10 rounded-full bg-muted flex items-center justify-center text-foreground shrink-0">
-                <ShieldCheck className="w-5 h-5" aria-hidden="true" />
-              </span>
-              <div>
-                <h2 className="text-base font-semibold text-foreground tracking-tight">
-                  Trading Account Overview
-                </h2>
-                <p className="text-xs text-muted-foreground">
-                  Bybit API status and local journal workspace summary.
-                </p>
+        <Card className="rounded-2xl p-4 sm:p-6 flex flex-col justify-between gap-4 sm:gap-5">
+          <div className="space-y-4 sm:space-y-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start sm:items-center gap-3 min-w-0">
+                <span className="w-10 h-10 rounded-full bg-muted flex items-center justify-center text-foreground shrink-0">
+                  <ShieldCheck className="w-5 h-5" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="text-base font-semibold text-foreground tracking-tight">
+                    Trading Account Overview
+                  </h2>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Bybit API status and local journal workspace summary.
+                  </p>
+                </div>
+              </div>
+              <Badge variant={bybit.connected ? 'profit' : 'neutral'} className="shrink-0 whitespace-nowrap">
+                {bybit.checking ? 'Checking...' : bybit.connected ? 'Bybit Connected' : 'Bybit Offline'}
+              </Badge>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
+              <div className="col-span-2 sm:col-span-1 rounded-xl border border-border bg-surface-low p-3">
+                <div className="text-[11px] font-semibold text-muted-foreground">Equity</div>
+                <div className="text-base sm:text-sm font-mono font-semibold text-foreground tabular-nums mt-0.5 truncate">
+                  {bybit.balance?.totalEquityUsdt != null || bybit.balance?.totalEquity != null
+                    ? formatUsdt(bybit.balance.totalEquityUsdt ?? bybit.balance.totalEquity)
+                    : '—'}
+                </div>
+              </div>
+              <div className="rounded-xl border border-border bg-surface-low p-3">
+                <div className="text-[11px] font-semibold text-muted-foreground">Logged Trades</div>
+                <div className="text-base sm:text-sm font-mono font-semibold text-foreground tabular-nums mt-0.5">
+                  {tradesCount}
+                </div>
+              </div>
+              <div className="rounded-xl border border-border bg-surface-low p-3">
+                <div className="text-[11px] font-semibold text-muted-foreground">Strategies</div>
+                <div className="text-base sm:text-sm font-mono font-semibold text-foreground tabular-nums mt-0.5">
+                  {patternsCount}
+                </div>
               </div>
             </div>
-            <Badge variant={bybit.connected ? 'profit' : 'neutral'}>
-              {bybit.checking ? 'Checking...' : bybit.connected ? 'Bybit Connected' : 'Bybit Offline'}
-            </Badge>
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
-            <div className="rounded-lg border border-border bg-surface-low p-3">
-              <div className="text-[11px] font-semibold text-muted-foreground">Equity</div>
-              <div className="text-sm font-mono font-semibold text-foreground tabular-nums mt-0.5">
-                {bybit.balance?.totalEquityUsdt != null || bybit.balance?.totalEquity != null
-                  ? formatUsdt(bybit.balance.totalEquityUsdt ?? bybit.balance.totalEquity)
-                  : '—'}
-              </div>
-            </div>
-            <div className="rounded-lg border border-border bg-surface-low p-3">
-              <div className="text-[11px] font-semibold text-muted-foreground">Logged Trades</div>
-              <div className="text-sm font-mono font-semibold text-foreground tabular-nums mt-0.5">
-                {tradesCount}
-              </div>
-            </div>
-            <div className="rounded-lg border border-border bg-surface-low p-3">
-              <div className="text-[11px] font-semibold text-muted-foreground">Strategies</div>
-              <div className="text-sm font-mono font-semibold text-foreground tabular-nums mt-0.5">
-                {patternsCount}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground min-w-0">
               <KeyRound className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>
+              <span className="font-mono truncate">
                 {bybit.maskedKey ? `Active Key: ${bybit.maskedKey}` : 'No Bybit API key configured.'}
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto shrink-0">
               <Button
                 variant="outline"
                 size="sm"
                 icon={KeyRound}
                 onClick={openBybitModal}
+                className="w-full sm:w-auto"
               >
                 {bybit.connected ? 'Update API Key' : 'Connect Bybit'}
               </Button>
@@ -366,8 +375,9 @@ export function ProfileView({
                 onClick={() => fileInputRef.current?.click()}
                 isLoading={importing}
                 title="Import official Bybit trade history CSV to backfill trades older than 180 days"
+                className="w-full sm:w-auto"
               >
-                {importing ? 'Importing...' : 'Import Bybit CSV (>6 Mo)'}
+                {importing ? 'Importing...' : 'Import CSV'}
               </Button>
             </div>
           </div>

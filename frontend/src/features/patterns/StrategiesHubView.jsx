@@ -48,14 +48,14 @@ export function StrategiesHubView({
         <div
           role="tablist"
           aria-label="Strategies and Risk view"
-          className="inline-flex items-center gap-1 p-1 rounded-full bg-card border border-border shadow-card"
+          className="grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 rounded-full bg-card border border-border shadow-card w-full sm:w-auto"
         >
           <button
             type="button"
             role="tab"
             aria-selected={activeView === 'setups'}
             onClick={() => handleSwitchView('setups')}
-            className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            className={`inline-flex items-center justify-center gap-2 px-4 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
               activeView === 'setups'
                 ? 'bg-primary text-primary-foreground'
                 : 'text-muted-foreground hover:text-foreground hover:bg-muted'
@@ -70,7 +70,7 @@ export function StrategiesHubView({
             role="tab"
             aria-selected={activeView === 'risk'}
             onClick={() => handleSwitchView('risk')}
-            className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            className={`inline-flex items-center justify-center gap-2 px-4 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
               activeView === 'risk'
                 ? 'bg-primary text-primary-foreground'
                 : 'text-muted-foreground hover:text-foreground hover:bg-muted'

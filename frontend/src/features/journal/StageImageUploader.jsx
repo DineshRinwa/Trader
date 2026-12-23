@@ -85,6 +85,7 @@ export function StageImageUploader({
   onChange,
   driveConnected = false,
   readOnly = false,
+  uploading = false,
 }) {
   const inputRef = useRef(null);
   const [uploadError, setUploadError] = useState(null);
@@ -207,9 +208,22 @@ export function StageImageUploader({
                 onClick={() => setPreviewIndex(images.indexOf(img))}
               />
               {img.isPending && (
-                <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-background/90 text-[10px] font-medium text-foreground border border-border">
-                  Pending
-                </span>
+                uploading ? (
+                  <>
+                    <div className="absolute inset-0 bg-black/40 pointer-events-none" />
+                    <span className="absolute top-1.5 left-1.5 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-background/95 text-[10px] font-semibold text-foreground border border-border shadow-sm">
+                      <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" aria-hidden="true" />
+                      Uploading...
+                    </span>
+                    <div className="absolute inset-x-0 bottom-0 h-1 bg-background/50 overflow-hidden pointer-events-none">
+                      <div className="h-full w-2/5 rounded-full bg-primary animate-upload-progress" />
+                    </div>
+                  </>
+                ) : (
+                  <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-background/90 text-[10px] font-medium text-foreground border border-border">
+                    Pending
+                  </span>
+                )
               )}
               <div className="absolute inset-x-0 bottom-0 p-1.5 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-between gap-1">
                 <button

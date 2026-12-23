@@ -9,7 +9,6 @@ import {
   cleanupRemovedStageImages,
   revokeStagePendingPreviews,
 } from '@/features/journal/StageImageUploader';
-import { PositionSizeCalculator } from '@/features/journal/PositionSizeCalculator';
 import { JournalReportView } from '@/features/journal/JournalReportView';
 import { GuardrailAlertBanner } from '@/features/risk/GuardrailAlertBanner';
 import { Card } from '@/components/ui/Card';
@@ -19,6 +18,7 @@ import { Input, Textarea } from '@/components/ui/Input';
 import { Dropdown } from '@/components/ui/Dropdown';
 import { DatePicker } from '@/components/ui/DatePicker';
 import { Modal } from '@/components/ui/Modal';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { TableRowsSkeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/context/ToastContext';
 import {
@@ -26,8 +26,10 @@ import {
   Archive,
   BookOpen,
   CheckCircle2,
+  ChevronDown,
   FileText,
   Lock,
+  PencilLine,
   Save,
   Search,
   ShieldAlert,
@@ -285,6 +287,7 @@ export function TradeJournalView({
 }) {
   const toast = useToast();
   const [subPage, setSubPage] = useState('LIVE'); // 'LIVE' | 'COMPLETED' | 'FILLED'
+  const [mobileQueueOpen, setMobileQueueOpen] = useState(false);
   const [liveItems, setLiveItems] = useState([]);
   const [savedJournals, setSavedJournals] = useState([]);
   const [activeKey, setActiveKey] = useState('');
@@ -997,6 +1000,7 @@ export function TradeJournalView({
   );
 
   const handleQueueItemClick = (item) => {
+    setMobileQueueOpen(false);
     if (item.orderKey === activeKey) return;
     if (hasUnsavedChanges) {
       setPendingSwitchTarget({ key: item.orderKey, raw: item.raw, targetSubPage: subPage });
@@ -1102,73 +1106,87 @@ export function TradeJournalView({
         </div>
 
         {/* 3 Sub-Pages Pill Switcher */}
-        <div className="inline-flex flex-wrap items-center gap-1 p-1.5 rounded-full bg-card border border-border self-start lg:self-auto shadow-card">
+        <div className="grid grid-cols-2 sm:inline-flex sm:flex-wrap items-center gap-1 p-1.5 rounded-2xl sm:rounded-full bg-card border border-border w-full lg:w-auto shadow-card">
           <button
             type="button"
             onClick={() => setSubPage('LIVE')}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+            className={`inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
               subPage === 'LIVE'
                 ? 'bg-primary text-primary-foreground'
                 : 'text-muted-foreground hover:text-foreground hover:bg-muted'
             }`}
           >
-            <Activity className="w-3.5 h-3.5" />
+            <Activity className="w-3.5 h-3.5 shrink-0" />
             <span>Live &amp; Limit ({liveQueue.length})</span>
           </button>
           <button
             type="button"
             onClick={() => setSubPage('COMPLETED')}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+            className={`inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
               subPage === 'COMPLETED'
                 ? 'bg-primary text-primary-foreground'
                 : 'text-muted-foreground hover:text-foreground hover:bg-muted'
             }`}
           >
-            <Target className="w-3.5 h-3.5" />
-            <span>Completed Trades ({completedQueue.length})</span>
+            <Target className="w-3.5 h-3.5 shrink-0" />
+            <span>Completed ({completedQueue.length})</span>
           </button>
           <button
             type="button"
             onClick={() => setSubPage('FILLED')}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+            className={`inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
               subPage === 'FILLED'
                 ? 'bg-primary text-primary-foreground'
                 : 'text-muted-foreground hover:text-foreground hover:bg-muted'
             }`}
           >
-            <Archive className="w-3.5 h-3.5" />
-            <span>Filled Journals ({filledQueue.length})</span>
+            <Archive className="w-3.5 h-3.5 shrink-0" />
+            <span>Filled ({filledQueue.length})</span>
           </button>
           <button
             type="button"
             onClick={() => setSubPage('VIEW')}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+            className={`inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
               subPage === 'VIEW'
                 ? 'bg-primary text-primary-foreground'
                 : 'text-muted-foreground hover:text-foreground hover:bg-muted'
             }`}
           >
-            <FileText className="w-3.5 h-3.5" />
+            <FileText className="w-3.5 h-3.5 shrink-0" />
             <span>View ({viewQueue.length})</span>
           </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
         {/* Left Queue */}
-        <Card className="lg:col-span-4 p-5 space-y-4 shadow-card">
-          <div className="flex items-center justify-between pb-3 border-b border-border">
-            <h2 className="text-[16px] font-semibold text-foreground flex items-center gap-2">
-              <BookOpen className="w-4 h-4" />
-              {subPage === 'LIVE' && 'Live & Limit Orders'}
-              {subPage === 'COMPLETED' && 'Completed Trades'}
-              {subPage === 'FILLED' && 'Filled Journals'}
-              {subPage === 'VIEW' && 'Saved Journal Reports'}
-            </h2>
-            <span className="font-mono text-[11px] px-2.5 py-0.5 rounded-full bg-muted text-muted-foreground">
-              {displayedQueue.length}
-            </span>
+        <Card className="lg:col-span-4 rounded-2xl p-4 sm:p-5 space-y-3 sm:space-y-4 shadow-card">
+          <div className={`flex items-center justify-between gap-2 ${mobileQueueOpen ? 'pb-3 border-b border-border' : 'lg:pb-3 lg:border-b lg:border-border'}`}>
+            <div className="flex items-center gap-2 min-w-0">
+              <BookOpen className="w-4 h-4 shrink-0 text-foreground" />
+              <h2 className="text-sm sm:text-[16px] font-semibold text-foreground truncate">
+                {subPage === 'LIVE' && 'Live & Limit Orders'}
+                {subPage === 'COMPLETED' && 'Completed Trades'}
+                {subPage === 'FILLED' && 'Filled Journals'}
+                {subPage === 'VIEW' && 'Saved Journal Reports'}
+              </h2>
+              <span className="font-mono text-[11px] px-2 py-0.5 rounded-full bg-muted text-muted-foreground shrink-0">
+                {displayedQueue.length}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setMobileQueueOpen((prev) => !prev)}
+              className="lg:hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer shrink-0"
+              aria-expanded={mobileQueueOpen}
+            >
+              <span>{mobileQueueOpen ? 'Hide' : 'Switch'}</span>
+              <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-150 ${mobileQueueOpen ? 'rotate-180' : ''}`} />
+            </button>
           </div>
+
+          <div className={`${mobileQueueOpen ? 'block' : 'hidden lg:block'} space-y-2.5`}>
 
           {subPage !== 'LIVE' && (
             <div className="space-y-2.5">
@@ -1346,6 +1364,7 @@ export function TradeJournalView({
               })
             )}
           </div>
+          </div>
         </Card>
 
         {/* Right Panel: Read-Only Report on VIEW sub-page, Editor Form on others */}
@@ -1363,70 +1382,29 @@ export function TradeJournalView({
         <form onSubmit={handleSave} className="lg:col-span-8 flex flex-col gap-5">
           {subPage === 'LIVE' && <GuardrailAlertBanner trades={trades} />}
           {/* Read-Only Exchange Header Card */}
-          <Card className="p-6 space-y-4 shadow-card">
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-border">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-base font-bold text-foreground">
-                  {formData.symbol || 'No Trade Selected'}
-                </span>
-                {formData.symbol && (
-                  <Badge variant={formData.side === 'LONG' ? 'profit' : 'loss'}>{formData.side}</Badge>
-                )}
-                <span className="text-xs font-mono px-3 py-1 rounded-full bg-muted text-muted-foreground">
-                  {formData.orderType}
-                </span>
-                {(activeLivePosition?.tradeMode || completedTradeDetails?.tradeMode) && (
-                  <span className="text-xs font-medium px-3 py-1 rounded-full bg-muted text-foreground">
-                    {activeLivePosition?.tradeMode || completedTradeDetails?.tradeMode}
+          <Card className="rounded-2xl p-4 sm:p-6 space-y-4 shadow-card">
+            <div className="space-y-2.5 pb-3 border-b border-border">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-base sm:text-lg font-bold text-foreground truncate">
+                    {formData.symbol || 'No Trade Selected'}
                   </span>
-                )}
-                {(activeLivePosition?.leverage || completedTradeDetails?.leverageNum) && (
-                  <span className="text-xs font-mono font-semibold px-3 py-1 rounded-full bg-muted text-foreground">
-                    {activeLivePosition?.leverage || completedTradeDetails?.leverageNum}x
-                  </span>
-                )}
-                {completedTradeDetails?.isLiquidated && (
-                  <span className="text-xs font-mono font-semibold uppercase px-3 py-1 rounded-full bg-loss-surface text-on-loss-surface">
-                    LIQUIDATED
-                  </span>
-                )}
-                <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-1 rounded-full bg-surface-low dark:bg-muted border border-border text-muted-foreground">
-                  <Lock className="w-3 h-3" aria-hidden="true" />
-                  Exchange Locked
-                </span>
-              </div>
+                  {formData.symbol && (
+                    <Badge variant={formData.side === 'LONG' ? 'profit' : 'loss'} className="shrink-0">
+                      {formData.side}
+                    </Badge>
+                  )}
+                </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                {readOnly ? (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-muted border border-border text-xs font-medium text-muted-foreground">
-                    <Lock className="w-3.5 h-3.5" aria-hidden="true" />
-                    Read-Only
-                  </span>
-                ) : (
-                  <>
-                    {formData.id && (
-                      confirmDeleteJournal ? (
-                        <div className="inline-flex items-center gap-1.5">
-                          <Button
-                            type="button"
-                            variant="danger"
-                            size="sm"
-                            isLoading={isDeleting}
-                            onClick={handleDeleteJournal}
-                          >
-                            Confirm
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            size="sm"
-                            disabled={isDeleting}
-                            onClick={() => setConfirmDeleteJournal(false)}
-                          >
-                            Cancel
-                          </Button>
-                        </div>
-                      ) : (
+                <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
+                  {readOnly ? (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-muted border border-border text-xs font-medium text-muted-foreground">
+                      <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                      Read-Only
+                    </span>
+                  ) : (
+                    <>
+                      {formData.id && (
                         <Button
                           type="button"
                           variant="outline"
@@ -1435,22 +1413,48 @@ export function TradeJournalView({
                           onClick={() => setConfirmDeleteJournal(true)}
                           title="Delete saved journal"
                         >
-                          Delete
+                          <span className="hidden sm:inline">Delete</span>
                         </Button>
-                      )
-                    )}
-                    <Button
-                      type="submit"
-                      variant="primary"
-                      size="md"
-                      icon={Save}
-                      isLoading={isSaving}
-                      disabled={!activeKey || !formData.symbol}
-                    >
-                      Save Journal
-                    </Button>
-                  </>
+                      )}
+                      <Button
+                        type="submit"
+                        variant="primary"
+                        size="sm"
+                        icon={Save}
+                        isLoading={isSaving}
+                        disabled={!activeKey || !formData.symbol}
+                        className="sm:h-10 sm:px-5 sm:text-sm"
+                      >
+                        Save Journal
+                      </Button>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-muted text-muted-foreground">
+                  {formData.orderType}
+                </span>
+                {(activeLivePosition?.tradeMode || completedTradeDetails?.tradeMode) && (
+                  <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-muted text-foreground">
+                    {activeLivePosition?.tradeMode || completedTradeDetails?.tradeMode}
+                  </span>
                 )}
+                {(activeLivePosition?.leverage || completedTradeDetails?.leverageNum) && (
+                  <span className="text-[11px] font-mono font-semibold px-2.5 py-0.5 rounded-full bg-muted text-foreground">
+                    {activeLivePosition?.leverage || completedTradeDetails?.leverageNum}x
+                  </span>
+                )}
+                {completedTradeDetails?.isLiquidated && (
+                  <span className="text-[11px] font-mono font-semibold uppercase px-2.5 py-0.5 rounded-full bg-loss-surface text-on-loss-surface">
+                    LIQUIDATED
+                  </span>
+                )}
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-surface-low dark:bg-muted border border-border text-muted-foreground">
+                  <Lock className="w-3 h-3" aria-hidden="true" />
+                  Exchange Locked
+                </span>
               </div>
             </div>
 
@@ -1630,12 +1634,15 @@ export function TradeJournalView({
                 </div>
 
                 {/* Size & Risk */}
-                <div className="rounded-md bg-surface-low dark:bg-muted border border-border p-3">
+                <div className="rounded-md bg-surface-low dark:bg-muted border border-border p-3 min-w-0">
                   <span className="block text-[11px] font-semibold text-muted-foreground uppercase">
                     Qty &amp; Value
                   </span>
-                  <span className="font-mono text-sm font-semibold text-foreground tabular-nums">
-                    {activeLivePosition.size} (${Number(activeLivePosition.positionValue || 0).toFixed(2)})
+                  <span className="block font-mono text-sm font-semibold text-foreground tabular-nums truncate">
+                    {activeLivePosition.size}
+                  </span>
+                  <span className="block font-mono text-[11px] text-muted-foreground tabular-nums truncate">
+                    ${Number(activeLivePosition.positionValue || 0).toFixed(2)}
                   </span>
                 </div>
 
@@ -1780,20 +1787,9 @@ export function TradeJournalView({
             )}
           </Card>
 
-          {subPage === 'LIVE' && !readOnly && (
-            <PositionSizeCalculator
-              side={formData.side}
-              entryPrice={formData.entryPrice}
-              stopLoss={formData.stopLoss}
-              takeProfit={formData.takeProfit}
-              leverage={activeLivePosition?.leverage || 1}
-              liveQty={activeLivePosition?.size ?? activeLimitOrder?.qty ?? ''}
-            />
-          )}
-
           {/* Read-Only Pre-Trade Summary on Completed / Filled Sub-Pages if previously recorded */}
           {(subPage === 'COMPLETED' || subPage === 'FILLED') && hasSavedPreTradeSummary && (
-            <Card className="p-5 space-y-2 shadow-card bg-surface-low dark:bg-muted/40">
+            <Card className="rounded-2xl p-4 sm:p-5 space-y-2 shadow-card bg-surface-low dark:bg-muted/40">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block">
                 Saved Pre-Trade Notes
               </span>
@@ -1814,42 +1810,45 @@ export function TradeJournalView({
 
           {/* Stage Tabs per Sub-Page (PRE, SL & TP on Completed and Filled) */}
           {(subPage === 'COMPLETED' || subPage === 'FILLED') && (
-            <div className="inline-flex flex-wrap items-center gap-1 p-1.5 rounded-full bg-card border border-border self-start shadow-card">
+            <div className="grid grid-cols-3 sm:inline-flex items-center gap-1 p-1.5 rounded-2xl sm:rounded-full bg-card border border-border w-full sm:w-auto self-start shadow-card">
               <button
                 type="button"
                 onClick={() => setActiveStageTab('PRE')}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                className={`inline-flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-4 py-2 rounded-xl sm:rounded-full text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   activeStageTab === 'PRE'
                     ? 'bg-primary text-primary-foreground'
                     : 'text-muted-foreground hover:text-foreground hover:bg-muted'
                 }`}
               >
-                <BookOpen className="w-3.5 h-3.5" />
-                Pre-Trade ({formData.preImages?.length || 0})
+                <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                <span className="sm:hidden">Pre ({formData.preImages?.length || 0})</span>
+                <span className="hidden sm:inline">Pre-Trade ({formData.preImages?.length || 0})</span>
               </button>
               <button
                 type="button"
                 onClick={() => setActiveStageTab('SL')}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                className={`inline-flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-4 py-2 rounded-xl sm:rounded-full text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   activeStageTab === 'SL'
                     ? 'bg-primary text-primary-foreground'
                     : 'text-muted-foreground hover:text-foreground hover:bg-muted'
                 }`}
               >
-                <ShieldAlert className="w-3.5 h-3.5" />
-                Post-Trade · SL / Volume ({formData.slImages?.length || 0})
+                <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                <span className="sm:hidden">SL ({formData.slImages?.length || 0})</span>
+                <span className="hidden sm:inline">Post-Trade · SL / Volume ({formData.slImages?.length || 0})</span>
               </button>
               <button
                 type="button"
                 onClick={() => setActiveStageTab('TP')}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                className={`inline-flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-4 py-2 rounded-xl sm:rounded-full text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   activeStageTab === 'TP'
                     ? 'bg-primary text-primary-foreground'
                     : 'text-muted-foreground hover:text-foreground hover:bg-muted'
                 }`}
               >
-                <Target className="w-3.5 h-3.5" />
-                Post-Trade · TP / Reflection ({formData.tpImages?.length || 0})
+                <Target className="w-3.5 h-3.5 shrink-0" />
+                <span className="sm:hidden">TP ({formData.tpImages?.length || 0})</span>
+                <span className="hidden sm:inline">Post-Trade · TP / Reflection ({formData.tpImages?.length || 0})</span>
               </button>
             </div>
           )}
@@ -1857,7 +1856,21 @@ export function TradeJournalView({
           <div className={`space-y-5 ${readOnly ? 'select-text' : ''}`}>
           {/* Stage 1 Form (Live & Limit, or Pre-Trade backfill on Completed/Filled) */}
           {(subPage === 'LIVE' || ((subPage === 'COMPLETED' || subPage === 'FILLED') && activeStageTab === 'PRE')) && (
-            <Card className="p-6 space-y-4 shadow-card">
+            <Card className="rounded-2xl p-4 sm:p-6 space-y-4 shadow-card">
+              <div className="flex items-center justify-between gap-2 pb-3 border-b border-border">
+                <div className="flex items-center gap-2 min-w-0">
+                  <PencilLine className="w-4 h-4 shrink-0 text-foreground" aria-hidden="true" />
+                  <h3 className="text-sm sm:text-base font-semibold text-foreground truncate">
+                    Pre-Trade Thesis
+                  </h3>
+                </div>
+                {subPage === 'LIVE' && (
+                  <span className="px-2.5 py-0.5 rounded-full bg-surface-low dark:bg-muted border border-border text-[11px] font-medium text-muted-foreground whitespace-nowrap shrink-0">
+                    Stage 1 · Required
+                  </span>
+                )}
+              </div>
+
               <Textarea
                 label="Why Take This Trade & Reason Behind Setup *"
                 rows={2}
@@ -1927,24 +1940,37 @@ export function TradeJournalView({
                 orderKey={driveSessionLabel}
                 driveConnected={driveConnected}
                 readOnly={readOnly}
+                uploading={isSaving}
               />
             </Card>
           )}
 
           {/* Stage 2 Form: SL / Volume (Sub-Page B or C when SL tab) */}
           {(subPage === 'COMPLETED' || subPage === 'FILLED') && activeStageTab === 'SL' && (
-            <Card className="p-6 space-y-4 shadow-card">
+            <Card className="rounded-2xl p-4 sm:p-6 space-y-4 shadow-card">
+              <div className="flex items-center justify-between gap-2 pb-3 border-b border-border">
+                <div className="flex items-center gap-2 min-w-0">
+                  <ShieldAlert className="w-4 h-4 shrink-0 text-foreground" aria-hidden="true" />
+                  <h3 className="text-sm sm:text-base font-semibold text-foreground truncate">
+                    Post-Trade · SL &amp; Volume
+                  </h3>
+                </div>
+                <span className="px-2.5 py-0.5 rounded-full bg-surface-low dark:bg-muted border border-border text-[11px] font-medium text-muted-foreground whitespace-nowrap shrink-0">
+                  Stage 2 · SL
+                </span>
+              </div>
+
               <div className="space-y-1.5">
                 <label className="block px-0.5 text-[12px] leading-[16px] font-medium text-foreground">
                   Volume Condition at SL / Execution *
                 </label>
-                <div className="inline-flex items-center gap-2 p-1 rounded-full bg-surface-low dark:bg-muted border border-border">
+                <div className="grid grid-cols-2 sm:inline-flex items-center gap-1.5 p-1 rounded-full bg-surface-low dark:bg-muted border border-border w-full sm:w-auto">
                   {['NORMAL', 'HIGH'].map((vol) => (
                     <button
                       key={vol}
                       type="button"
                       onClick={() => setField('volumeCondition', vol)}
-                      className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                      className={`px-3 sm:px-4 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer text-center ${
                         formData.volumeCondition === vol
                           ? 'bg-primary text-primary-foreground'
                           : 'text-muted-foreground hover:text-foreground'
@@ -1972,13 +1998,26 @@ export function TradeJournalView({
                 orderKey={driveSessionLabel}
                 driveConnected={driveConnected}
                 readOnly={readOnly}
+                uploading={isSaving}
               />
             </Card>
           )}
 
           {/* Stage 3 Form: TP / Reflection (Sub-Page B or C when TP tab) */}
           {(subPage === 'COMPLETED' || subPage === 'FILLED') && activeStageTab === 'TP' && (
-            <Card className="p-6 space-y-4 shadow-card">
+            <Card className="rounded-2xl p-4 sm:p-6 space-y-4 shadow-card">
+              <div className="flex items-center justify-between gap-2 pb-3 border-b border-border">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Target className="w-4 h-4 shrink-0 text-foreground" aria-hidden="true" />
+                  <h3 className="text-sm sm:text-base font-semibold text-foreground truncate">
+                    Post-Trade · TP &amp; Reflection
+                  </h3>
+                </div>
+                <span className="px-2.5 py-0.5 rounded-full bg-surface-low dark:bg-muted border border-border text-[11px] font-medium text-muted-foreground whitespace-nowrap shrink-0">
+                  Stage 3 · TP
+                </span>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <Input
                   label="Market Condition at Exit / TP *"
@@ -2073,6 +2112,7 @@ export function TradeJournalView({
                 orderKey={driveSessionLabel}
                 driveConnected={driveConnected}
                 readOnly={readOnly}
+                uploading={isSaving}
               />
             </Card>
           )}
@@ -2125,6 +2165,22 @@ export function TradeJournalView({
           </div>
         </div>
       </Modal>
+
+      <ConfirmModal
+        isOpen={confirmDeleteJournal}
+        onClose={() => setConfirmDeleteJournal(false)}
+        onConfirm={handleDeleteJournal}
+        title="Delete Trade Journal"
+        message={
+          <>
+            Are you sure you want to delete the saved journal for{' '}
+            <span className="font-semibold">{formData.symbol || 'this trade'}</span>?
+          </>
+        }
+        description="Your Bybit trade/order will stay intact, and only the journal notes and chart links will be removed."
+        confirmLabel="Delete Journal"
+        isLoading={isDeleting}
+      />
     </div>
   );
 }

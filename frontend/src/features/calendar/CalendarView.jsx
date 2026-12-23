@@ -19,7 +19,14 @@ import { AlertBanner } from '@/components/feedback/AlertBanner';
 import { CalendarGridSkeleton } from '@/components/ui/Skeleton';
 import { useGlobalData } from '@/context/GlobalDataContext';
 
-export function CalendarView({ trades = [], onSelectDate, variant = 'compact', headerExtra = null, isLoading = false }) {
+export function CalendarView({
+  trades = [],
+  onSelectDate,
+  variant = 'compact',
+  headerExtra = null,
+  isLoading = false,
+  embedded = false,
+}) {
   const isFull = variant === 'full';
   const { serverStatus } = useGlobalData();
   const [currentMonth, setCurrentMonth] = useState(() => {
@@ -111,7 +118,7 @@ export function CalendarView({ trades = [], onSelectDate, variant = 'compact', h
   }, [days, dayDataMap, monthStart]);
 
   const monthControls = (
-    <div className="inline-flex items-center gap-0.5 sm:gap-1 p-1 rounded-full border border-border bg-card self-start sm:self-auto shrink-0 font-sans">
+    <div className="inline-flex items-center gap-0.5 sm:gap-1 p-1 rounded-full border border-border bg-card shrink-0 font-sans">
       <button
         type="button"
         onClick={() => setCurrentMonth(subMonths(currentMonth, 1))}
@@ -151,26 +158,32 @@ export function CalendarView({ trades = [], onSelectDate, variant = 'compact', h
   const calendarGrid = isLoading ? (
     <CalendarGridSkeleton variant={isFull ? 'full' : 'compact'} />
   ) : (
-    <div className="rounded-xl px-2.5 py-3.5 sm:p-6 flex flex-col justify-between h-full border border-border bg-card text-card-foreground font-sans shadow-card transition-colors">
+    <div
+      className={
+        embedded
+          ? 'flex flex-col justify-between h-full text-card-foreground font-sans'
+          : 'rounded-xl px-2.5 py-3.5 sm:p-6 flex flex-col justify-between h-full border border-border bg-card text-card-foreground font-sans shadow-card transition-colors'
+      }
+    >
       {!isFull && (
-        <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 mb-4 pb-4 border-b border-border">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <span className="w-9 h-9 rounded-full bg-muted flex items-center justify-center text-foreground">
-                <CalendarIcon className="w-[18px] h-[18px]" aria-hidden="true" />
+        <div className="space-y-1.5 mb-3 sm:mb-4 pb-3 sm:pb-4 border-b border-border">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-muted flex items-center justify-center text-foreground shrink-0">
+                <CalendarIcon className="w-4 h-4 sm:w-[18px] sm:h-[18px]" aria-hidden="true" />
               </span>
-              <h3 className="text-lg font-semibold text-foreground tracking-tight">
+              <h3 className="text-base sm:text-lg font-semibold text-foreground tracking-tight truncate">
                 Calendar View
               </h3>
             </div>
-            <p className="text-xs text-muted-foreground mt-1.5 font-sans">
-              {format(currentMonth, 'MMMM yyyy')} · Month Net:{' '}
-              <span className={`font-mono tabular-nums font-semibold ${monthTotal >= 0 ? 'text-profit-text' : 'text-loss-text'}`}>
-                {formatCurrency(monthTotal)}
-              </span>
-            </p>
+            {monthControls}
           </div>
-          {monthControls}
+          <p className="text-[11px] sm:text-xs text-muted-foreground font-sans">
+            {format(currentMonth, 'MMMM yyyy')} · Month Net:{' '}
+            <span className={`font-mono tabular-nums font-semibold ${monthTotal >= 0 ? 'text-profit-text' : 'text-loss-text'}`}>
+              {formatCurrency(monthTotal)}
+            </span>
+          </p>
         </div>
       )}
 
@@ -241,7 +254,7 @@ export function CalendarView({ trades = [], onSelectDate, variant = 'compact', h
               type="button"
               key={dateKey}
               onClick={() => onSelectDate && onSelectDate(dateKey)}
-              className={`${isFull ? 'min-h-[68px] sm:min-h-[108px] p-1.5 sm:p-3' : 'min-h-[54px] sm:min-h-[68px] p-1 sm:p-2'} w-full min-w-0 rounded-md border transition-colors duration-150 cursor-pointer flex flex-col justify-between text-left font-sans focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${bgClass} ${
+              className={`${isFull ? 'min-h-[64px] sm:min-h-[108px] p-1 sm:p-3' : 'min-h-[48px] sm:min-h-[68px] p-1 sm:p-2'} w-full min-w-0 rounded-md border transition-colors duration-150 cursor-pointer flex flex-col justify-between text-left font-sans focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${bgClass} ${
                 isToday ? `${dayData && dayData.count > 0 ? '' : 'bg-card '}border-2 border-primary` : ''
               }`}
               aria-label={`${format(day, 'MMMM d, yyyy')}${dayData?.count ? `, ${dayData.count} trades, ${formatCurrency(dayData.netPnL)}` : ', no trades'}${hasReview ? ', has notes or macro' : ''}`}

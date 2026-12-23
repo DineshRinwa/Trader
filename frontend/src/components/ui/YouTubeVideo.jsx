@@ -18,7 +18,16 @@ export function YouTubePlayerModal({ isOpen, onClose, url, title = 'Video Walkth
   if (!isOpen || !embedUrl) return null;
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={title} maxWidth="max-w-3xl">
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={
+        <span className="line-clamp-2 break-words" title={title}>
+          {title}
+        </span>
+      }
+      maxWidth="max-w-3xl"
+    >
       <div className="space-y-3">
         <div className="relative w-full aspect-video rounded-lg overflow-hidden bg-black border border-border">
           <iframe
@@ -50,7 +59,7 @@ export function YouTubePlayerModal({ isOpen, onClose, url, title = 'Video Walkth
 /**
  * Click-to-load YouTube trigger: renders a lightweight thumbnail or button (0 iframes until clicked).
  */
-export function YouTubeThumbnailTrigger({ url, title = 'Video Walkthrough', variant = 'thumbnail' }) {
+export function YouTubeThumbnailTrigger({ url, title = 'Video Walkthrough', variant = 'thumbnail', fullWidth = false }) {
   const [open, setOpen] = useState(false);
   const videoId = extractYouTubeId(url);
   const thumbnailUrl = getYouTubeThumbnailUrl(url);
@@ -73,7 +82,9 @@ export function YouTubeThumbnailTrigger({ url, title = 'Video Walkthrough', vari
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="group relative flex items-center gap-3 w-full max-w-xs rounded-lg border border-border bg-surface-low/60 hover:bg-muted/70 p-1.5 text-left transition-colors cursor-pointer"
+          className={`group relative flex items-center gap-3 w-full ${
+            fullWidth ? 'rounded-xl p-2' : 'max-w-xs rounded-lg p-1.5'
+          } border border-border bg-surface-low/60 hover:bg-muted/70 text-left transition-colors cursor-pointer`}
           title={`Watch ${title}`}
         >
           <div className="relative w-24 h-14 rounded-md overflow-hidden bg-black shrink-0 border border-border/60">
@@ -94,8 +105,8 @@ export function YouTubeThumbnailTrigger({ url, title = 'Video Walkthrough', vari
               <Video className="w-3 h-3 text-primary shrink-0" aria-hidden="true" />
               <span className="truncate">Watch Video</span>
             </div>
-            <p className="text-[11px] text-muted-foreground truncate">
-              Click to play in modal
+            <p className="text-[11px] text-muted-foreground line-clamp-2 break-words">
+              {title && title !== 'Video Walkthrough' ? `Click to play · ${title}` : 'Click to play in modal'}
             </p>
           </div>
         </button>

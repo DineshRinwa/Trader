@@ -46,7 +46,7 @@ export function PositionSizeCalculator({
           setEquity(String(Number(eq).toFixed(2)));
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   useEffect(() => {
@@ -85,10 +85,10 @@ export function PositionSizeCalculator({
           ? 'LONG'
           : 'SHORT'
         : entryNum > 0 && targetNum > 0 && targetNum !== entryNum && !fallbackSide
-        ? targetNum > entryNum
-          ? 'LONG'
-          : 'SHORT'
-        : fallbackSide;
+          ? targetNum > entryNum
+            ? 'LONG'
+            : 'SHORT'
+          : fallbackSide;
 
     const stopEqualsEntry = entryNum > 0 && stopNum > 0 && stopNum === entryNum;
     const stopDist = entryNum > 0 && stopNum > 0 ? Math.abs(entryNum - stopNum) : 0;
@@ -198,9 +198,8 @@ export function PositionSizeCalculator({
           </div>
         </div>
         <ChevronDown
-          className={`w-4 h-4 text-muted-foreground shrink-0 transition-transform duration-150 ${
-            expanded ? 'rotate-180' : ''
-          }`}
+          className={`w-4 h-4 text-muted-foreground shrink-0 transition-transform duration-150 ${expanded ? 'rotate-180' : ''
+            }`}
         />
       </button>
 
@@ -212,22 +211,20 @@ export function PositionSizeCalculator({
               <button
                 type="button"
                 onClick={() => setCalcMode('RISK')}
-                className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
-                  calcMode === 'RISK'
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
+                className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer ${calcMode === 'RISK'
+                  ? 'bg-primary text-primary-foreground'
+                  : 'text-muted-foreground hover:text-foreground'
+                  }`}
               >
                 By Risk (Auto Qty)
               </button>
               <button
                 type="button"
                 onClick={() => setCalcMode('QTY')}
-                className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
-                  calcMode === 'QTY'
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
+                className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer ${calcMode === 'QTY'
+                  ? 'bg-primary text-primary-foreground'
+                  : 'text-muted-foreground hover:text-foreground'
+                  }`}
               >
                 By Order Qty (Match Bybit)
               </button>
@@ -330,11 +327,10 @@ export function PositionSizeCalculator({
                         key={pct}
                         type="button"
                         onClick={() => setRiskInput(pct)}
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-mono border transition-colors cursor-pointer ${
-                          riskInput === pct
-                            ? 'bg-primary text-primary-foreground border-primary font-semibold'
-                            : 'bg-card border-border text-muted-foreground hover:text-foreground'
-                        }`}
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-mono border transition-colors cursor-pointer ${riskInput === pct
+                          ? 'bg-primary text-primary-foreground border-primary font-semibold'
+                          : 'bg-card border-border text-muted-foreground hover:text-foreground'
+                          }`}
                       >
                         {pct}%
                       </button>
@@ -361,11 +357,10 @@ export function PositionSizeCalculator({
                       key={x}
                       type="button"
                       onClick={() => setLev(x)}
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-mono border transition-colors cursor-pointer ${
-                        lev === x
-                          ? 'bg-primary text-primary-foreground border-primary font-semibold'
-                          : 'bg-card border-border text-muted-foreground hover:text-foreground'
-                      }`}
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-mono border transition-colors cursor-pointer ${lev === x
+                        ? 'bg-primary text-primary-foreground border-primary font-semibold'
+                        : 'bg-card border-border text-muted-foreground hover:text-foreground'
+                        }`}
                     >
                       {x}x
                     </button>

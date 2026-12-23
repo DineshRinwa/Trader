@@ -14,6 +14,8 @@ import {
   Plus,
   Pencil,
   Search,
+  TrendingUp,
+  TrendingDown,
   ArrowUpRight,
   ExternalLink,
 } from 'lucide-react';
@@ -45,25 +47,26 @@ export function PatternListView({
   return (
     <div className="flex flex-col gap-6 font-sans animate-fade-in">
       {/* Page Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-[28px] leading-[34px] tracking-[-0.02em] md:text-[40px] md:leading-[46px] md:tracking-[-0.025em] font-bold text-foreground">
+      <div className="flex items-start sm:items-end justify-between gap-3">
+        <div className="flex flex-col gap-1 min-w-0">
+          <h1 className="text-[24px] leading-[30px] sm:text-[28px] sm:leading-[34px] tracking-[-0.02em] md:text-[40px] md:leading-[46px] md:tracking-[-0.025em] font-bold text-foreground">
             Strategies &amp; Setups
           </h1>
-          <p className="text-[13px] leading-[19px] text-muted-foreground">
-            Systematic setup definitions, mathematical edge analytics, and risk parameters
+          <p className="text-[12px] sm:text-[13px] leading-[18px] sm:leading-[19px] text-muted-foreground">
+            Setup rules, mathematical edge, and risk limits
           </p>
         </div>
 
         {!readOnly && (
           <Button
             variant="primary"
-            size="md"
+            size="sm"
             onClick={onAddPattern}
             icon={Plus}
-            className="self-start md:self-auto"
+            className="shrink-0 sm:h-10 sm:px-5 sm:text-sm"
           >
-            Add Strategy
+            <span className="sm:hidden">Add</span>
+            <span className="hidden sm:inline">Add Strategy</span>
           </Button>
         )}
       </div>
@@ -71,7 +74,7 @@ export function PatternListView({
       {/* Search & Active / Archived Filter Bar */}
       {!isLoading && patterns.length > 0 && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="inline-flex items-center gap-1 p-1 rounded-full bg-card border border-border self-start">
+          <div className="grid grid-cols-3 sm:inline-flex items-center gap-1 p-1 rounded-full bg-card border border-border w-full sm:w-auto">
             {[
               { id: 'ALL', label: `All (${patterns.length})` },
               { id: 'ACTIVE', label: `Active (${patterns.filter((p) => !p.isArchived).length})` },
@@ -81,7 +84,7 @@ export function PatternListView({
                 key={tab.id}
                 type="button"
                 onClick={() => setStatusFilter(tab.id)}
-                className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                className={`px-2.5 sm:px-3 py-1.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap text-center ${
                   statusFilter === tab.id
                     ? 'bg-primary text-primary-foreground'
                     : 'text-muted-foreground hover:text-foreground hover:bg-muted'
@@ -154,11 +157,17 @@ export function PatternListView({
             const edge = calculateStrategyEdge(patternTrades);
             const stopRule = pat.stopLossRules || pat.stopLossRule;
             const targetRule = pat.targetRules || pat.targetRule;
+            const fullVerdictLabel = edge.verdict?.label || '';
+            const mobileVerdictLabel =
+              fullVerdictLabel
+                .replace(/^Inconclusive\s*\(([^)]+)\)$/i, '$1')
+                .replace(/^Inconclusive\s*[-–—:]?\s*/i, '')
+                .trim() || fullVerdictLabel;
 
             return (
               <Card
                 key={pat.id}
-                className={`p-6 h-full flex flex-col justify-between gap-4 relative group transition-all duration-150 rounded-xl font-sans ${
+                className={`p-4 sm:p-6 h-full flex flex-col justify-between gap-4 relative group transition-all duration-150 rounded-2xl font-sans ${
                   pat.isArchived
                     ? 'opacity-65 bg-surface-low dark:bg-muted/40 border-dashed border-border'
                     : 'bg-card border-border shadow-card hover:border-ring/40'
@@ -166,20 +175,20 @@ export function PatternListView({
               >
                 {/* Top Card Content */}
                 <div className="flex flex-col gap-4">
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex flex-col gap-2">
-                      <h2 className="text-[22px] leading-[28px] tracking-[-0.015em] font-semibold text-foreground">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex flex-col gap-2 min-w-0">
+                      <h2 className="text-lg sm:text-[22px] sm:leading-[28px] tracking-[-0.015em] font-semibold text-foreground break-words">
                         {pat.name}
                       </h2>
 
                       {/* Badges Row */}
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-[11px] leading-[14px] tracking-[0.03em] font-semibold px-3 py-1 rounded-full bg-muted text-muted-foreground uppercase">
+                      <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                        <span className="text-[11px] leading-[14px] tracking-[0.03em] font-semibold px-2.5 sm:px-3 py-1 rounded-full bg-muted text-muted-foreground uppercase">
                           {pat.category}
                         </span>
                         <Badge
                           variant={pat.direction === 'BULLISH' ? 'profit' : 'loss'}
-                          className="border-transparent px-3 py-1 text-[11px] leading-[14px] tracking-[0.03em] font-semibold"
+                          className="border-transparent px-2.5 sm:px-3 py-1 text-[11px] leading-[14px] tracking-[0.03em] font-semibold"
                         >
                           {pat.direction === 'BULLISH' ? (
                             <TrendingUp className="w-3 h-3 mr-0.5 inline" />
@@ -188,36 +197,46 @@ export function PatternListView({
                           ) : null}
                           {pat.direction}
                         </Badge>
-                        <span className="font-mono text-[11px] leading-[15px] font-medium px-3 py-1 rounded-full bg-muted text-foreground inline-flex items-center gap-1">
+                        <span className="font-mono text-[11px] leading-[15px] font-medium px-2.5 sm:px-3 py-1 rounded-full bg-muted text-foreground inline-flex items-center gap-1">
                           <Clock className="w-3 h-3" />
                           {pat.timeframe}
                         </span>
                         {pat.targetRMultiple && (
-                          <span className="font-mono text-[11px] leading-[15px] font-medium px-3 py-1 rounded-full bg-muted text-foreground">
+                          <span className="font-mono text-[11px] leading-[15px] font-medium px-2.5 sm:px-3 py-1 rounded-full bg-muted text-foreground">
                             Target: {pat.targetRMultiple}R
                           </span>
                         )}
                       </div>
                     </div>
+
+                    <span
+                      className={`shrink-0 px-3 py-1 rounded-full font-mono text-xs font-bold tabular-nums ${
+                        edge.netPnL >= 0
+                          ? 'bg-profit-surface text-profit-text'
+                          : 'bg-loss-surface text-loss-text'
+                      }`}
+                    >
+                      {formatCurrency(edge.netPnL)}
+                    </span>
                   </div>
 
                   {/* Rules Summary Description */}
                   {(pat.entryRules || stopRule || targetRule) && (
-                    <div className="flex flex-col gap-2 text-[13px] leading-[19px] text-muted-foreground">
+                    <div className="rounded-xl bg-surface-low/60 dark:bg-muted/60 border border-border divide-y divide-border text-[12px] sm:text-[13px] leading-[18px] sm:leading-[19px] text-muted-foreground">
                       {pat.entryRules && (
-                        <div className="px-3.5 py-2.5 rounded-md bg-surface-low dark:bg-muted border border-border">
+                        <div className="px-3.5 py-2.5">
                           <span className="font-semibold text-foreground">Entry: </span>
                           {pat.entryRules}
                         </div>
                       )}
                       {stopRule && (
-                        <div className="px-3.5 py-2.5 rounded-md bg-surface-low dark:bg-muted border border-border">
+                        <div className="px-3.5 py-2.5">
                           <span className="font-semibold text-foreground">Stop: </span>
                           {stopRule}
                         </div>
                       )}
                       {targetRule && (
-                        <div className="px-3.5 py-2.5 rounded-md bg-surface-low dark:bg-muted border border-border">
+                        <div className="px-3.5 py-2.5">
                           <span className="font-semibold text-foreground">Target: </span>
                           {targetRule}
                         </div>
@@ -227,15 +246,16 @@ export function PatternListView({
 
                   {/* Mathematical Edge Metrics Panel */}
                   <div className="flex flex-col gap-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="font-mono text-[11px] leading-[15px] font-medium text-muted-foreground tabular-nums">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="font-mono text-[11px] leading-[15px] font-medium text-muted-foreground tabular-nums whitespace-nowrap">
                         <span className="text-profit-text font-semibold">{edge.passCount} Pass</span>
                         {' / '}
                         <span className="text-loss-text font-semibold">{edge.failCount} Fail</span>
                         {` (${edge.passRate.toFixed(0)}%)`}
                       </p>
-                      <span className="text-[11px] leading-[14px] tracking-[0.03em] font-semibold px-3 py-1 rounded-full bg-muted text-muted-foreground uppercase">
-                        {edge.verdict.label}
+                      <span className="text-[10px] sm:text-[11px] leading-[14px] tracking-[0.03em] font-semibold px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-muted text-muted-foreground uppercase whitespace-nowrap shrink-0">
+                        <span className="sm:hidden">{mobileVerdictLabel}</span>
+                        <span className="hidden sm:inline">{fullVerdictLabel}</span>
                       </span>
                     </div>
 
@@ -255,16 +275,16 @@ export function PatternListView({
 
                     {/* Quantitative Metric Grid */}
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-sans">
-                      <div className="p-3 rounded-md bg-surface-low dark:bg-muted flex flex-col gap-1">
-                        <span className="text-[11px] leading-[14px] tracking-[0.03em] font-semibold text-muted-foreground uppercase">NET P&amp;L</span>
-                        <span className={`text-[15px] leading-[20px] font-semibold tabular-nums ${edge.netPnL >= 0 ? 'text-profit-text' : 'text-loss-text'}`}>
+                      <div className="p-3 rounded-xl border border-border bg-surface-low/60 dark:bg-muted flex flex-col gap-1">
+                        <span className="text-[10px] sm:text-[11px] leading-[14px] tracking-[0.03em] font-semibold text-muted-foreground uppercase">NET P&amp;L</span>
+                        <span className={`text-sm sm:text-[15px] leading-[20px] font-semibold tabular-nums ${edge.netPnL >= 0 ? 'text-profit-text' : 'text-loss-text'}`}>
                           {formatCurrency(edge.netPnL)}
                         </span>
                       </div>
 
-                      <div className="p-3 rounded-md bg-surface-low dark:bg-muted flex flex-col gap-1">
-                        <span className="text-[11px] leading-[14px] tracking-[0.03em] font-semibold text-muted-foreground uppercase">PROFIT FACTOR</span>
-                        <span className="text-[15px] leading-[20px] font-semibold tabular-nums text-foreground">
+                      <div className="p-3 rounded-xl border border-border bg-surface-low/60 dark:bg-muted flex flex-col gap-1">
+                        <span className="text-[10px] sm:text-[11px] leading-[14px] tracking-[0.03em] font-semibold text-muted-foreground uppercase">PROFIT FACTOR</span>
+                        <span className="text-sm sm:text-[15px] leading-[20px] font-semibold tabular-nums text-foreground">
                           {edge.profitFactor !== null
                             ? edge.profitFactor === Infinity
                               ? '∞'
@@ -273,16 +293,16 @@ export function PatternListView({
                         </span>
                       </div>
 
-                      <div className="p-3 rounded-md bg-surface-low dark:bg-muted flex flex-col gap-1">
-                        <span className="text-[11px] leading-[14px] tracking-[0.03em] font-semibold text-muted-foreground uppercase">EXPECTANCY</span>
-                        <span className={`text-[15px] leading-[20px] font-semibold tabular-nums ${edge.expectancy >= 0 ? 'text-profit-text' : 'text-loss-text'}`}>
+                      <div className="p-3 rounded-xl border border-border bg-surface-low/60 dark:bg-muted flex flex-col gap-1">
+                        <span className="text-[10px] sm:text-[11px] leading-[14px] tracking-[0.03em] font-semibold text-muted-foreground uppercase">EXPECTANCY</span>
+                        <span className={`text-sm sm:text-[15px] leading-[20px] font-semibold tabular-nums ${edge.expectancy >= 0 ? 'text-profit-text' : 'text-loss-text'}`}>
                           {formatCurrency(edge.expectancy)}
                         </span>
                       </div>
 
-                      <div className="p-3 rounded-md bg-surface-low dark:bg-muted flex flex-col gap-1">
-                        <span className="text-[11px] leading-[14px] tracking-[0.03em] font-semibold text-muted-foreground uppercase">MAX DRAWDOWN</span>
-                        <span className="text-[15px] leading-[20px] font-semibold tabular-nums text-loss-text">
+                      <div className="p-3 rounded-xl border border-border bg-surface-low/60 dark:bg-muted flex flex-col gap-1">
+                        <span className="text-[10px] sm:text-[11px] leading-[14px] tracking-[0.03em] font-semibold text-muted-foreground uppercase">MAX DD</span>
+                        <span className="text-sm sm:text-[15px] leading-[20px] font-semibold tabular-nums text-loss-text">
                           {formatCurrency(-Math.abs(edge.maxDrawdown))}
                         </span>
                       </div>
@@ -291,8 +311,10 @@ export function PatternListView({
                     {/* Rules compliance rate footer */}
                     {edge.totalTrades > 0 && (
                       <div className="flex items-center justify-between text-xs text-muted-foreground">
-                        <span>Discipline:</span>
-                        <span className="text-profit-text font-semibold font-mono tabular-nums">{edge.rulesComplianceRate.toFixed(0)}% Rules Followed</span>
+                        <span>Discipline</span>
+                        <span className="px-2.5 py-0.5 rounded-full bg-profit-surface text-profit-text font-semibold font-mono text-[11px] tabular-nums">
+                          {edge.rulesComplianceRate.toFixed(0)}% Rules Followed
+                        </span>
                       </div>
                     )}
 
@@ -301,6 +323,7 @@ export function PatternListView({
                         url={pat.videoUrl}
                         title={pat.name}
                         variant="thumbnail"
+                        fullWidth
                       />
                     )}
                   </div>

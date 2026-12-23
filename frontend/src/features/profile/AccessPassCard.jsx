@@ -3,6 +3,7 @@ import { KeyRound, Plus, Copy, Check, Trash2, Power, Pencil, Shuffle } from 'luc
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { DatePicker } from '@/components/ui/DatePicker';
 import { Modal } from '@/components/ui/Modal';
 import { authService } from '@/services/authService';
 import { useToast } from '@/context/ToastContext';
@@ -140,22 +141,24 @@ export function AccessPassCard() {
   };
 
   return (
-    <Card className="p-6 space-y-5">
+    <Card className="rounded-2xl p-4 sm:p-6 space-y-4 sm:space-y-5">
       <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-3">
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
           <span className="w-10 h-10 rounded-full bg-muted flex items-center justify-center text-foreground shrink-0">
             <KeyRound className="w-5 h-5" aria-hidden="true" />
           </span>
-          <div>
+          <div className="min-w-0">
             <h2 className="text-base font-semibold text-foreground tracking-tight">
               Viewer Access Passcodes (Proof of Work)
             </h2>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground mt-0.5">
               Share a read-only passcode so others can view your trading performance without editing anything or seeing your Profile.
             </p>
           </div>
         </div>
-        <Badge variant="neutral">{passes.filter((p) => p.isActive).length} Active</Badge>
+        <Badge variant="neutral" className="shrink-0 whitespace-nowrap">
+          {passes.filter((p) => p.isActive).length} Active
+        </Badge>
       </div>
 
       {/* Create Passcode Form */}
@@ -169,7 +172,7 @@ export function AccessPassCard() {
             value={label}
             onChange={(e) => setLabel(e.target.value)}
             placeholder="e.g. Recruiter / Mentor"
-            className="w-full h-10 px-3 rounded-lg border border-input bg-surface-low text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="w-full h-10 px-4 rounded-full border border-input bg-surface-low text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
         </div>
 
@@ -183,12 +186,12 @@ export function AccessPassCard() {
               value={passcode}
               onChange={(e) => setPasscode(e.target.value)}
               placeholder="Enter or generate..."
-              className="w-full h-10 pl-3 pr-9 rounded-lg border border-input bg-surface-low font-mono text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="w-full h-10 pl-4 pr-10 rounded-full border border-input bg-surface-low font-mono text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
             <button
               type="button"
               onClick={() => setPasscode(generateRandomPasscode())}
-              className="absolute right-2 w-7 h-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+              className="absolute right-2 w-7 h-7 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
               title="Generate random passcode"
               aria-label="Generate random passcode"
             >
@@ -197,15 +200,14 @@ export function AccessPassCard() {
           </div>
         </div>
 
-        <div className="md:col-span-2 space-y-1">
-          <label className="block text-[11px] font-semibold text-muted-foreground">
-            Expires (Optional)
-          </label>
-          <input
-            type="date"
+        <div className="md:col-span-2">
+          <DatePicker
+            label="Expires (Optional)"
             value={expiresAt}
-            onChange={(e) => setExpiresAt(e.target.value)}
-            className="w-full h-10 px-2.5 rounded-lg border border-input bg-surface-low text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            onChange={setExpiresAt}
+            placeholder="No expiry"
+            align="right"
+            className="h-10 rounded-full text-xs"
           />
         </div>
 
@@ -247,29 +249,30 @@ export function AccessPassCard() {
             return (
               <div
                 key={pass.id}
-                className="rounded-lg border border-border bg-surface-low px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+                className="rounded-xl border border-border bg-surface-low p-3.5 sm:px-4 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
                 <div className="space-y-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-semibold text-foreground">{pass.label}</span>
+                    <span className="text-sm font-semibold text-foreground break-words">{pass.label}</span>
                     <Badge variant={pass.isActive && !isExpired ? 'profit' : 'loss'}>
                       {isExpired ? 'Expired' : pass.isActive ? 'Active' : 'Disabled'}
                     </Badge>
                   </div>
-                  <p className="text-[11px] text-muted-foreground font-mono">
+                  <p className="text-[11px] text-muted-foreground font-mono break-words">
                     Created {formatDate(pass.createdAt, 'MMM dd, yyyy')}
                     {pass.expiresAt ? ` · Expires ${formatDate(pass.expiresAt, 'MMM dd, yyyy')}` : ' · No expiry'}
                     {pass.lastUsedAt ? ` · Last used ${formatDate(pass.lastUsedAt, 'MMM dd, HH:mm')}` : ' · Never used'}
                   </p>
                 </div>
 
-                <div className="flex items-center gap-1.5">
+                <div className="grid grid-cols-3 sm:flex sm:items-center gap-1.5 w-full sm:w-auto shrink-0">
                   <Button
                     variant="outline"
                     size="sm"
                     icon={Power}
                     onClick={() => handleToggleActive(pass)}
                     title={pass.isActive ? 'Disable passcode' : 'Enable passcode'}
+                    className="w-full sm:w-auto px-2 sm:px-3.5"
                   >
                     {pass.isActive ? 'Disable' : 'Enable'}
                   </Button>
@@ -279,6 +282,7 @@ export function AccessPassCard() {
                     icon={Pencil}
                     onClick={() => openEditModal(pass)}
                     title="Edit label or change passcode"
+                    className="w-full sm:w-auto px-2 sm:px-3.5"
                   >
                     Edit
                   </Button>
@@ -288,6 +292,7 @@ export function AccessPassCard() {
                     icon={Trash2}
                     onClick={() => handleDelete(pass)}
                     title="Delete & revoke immediately"
+                    className="w-full sm:w-auto px-2 sm:px-3.5"
                   >
                     Revoke
                   </Button>
@@ -331,15 +336,13 @@ export function AccessPassCard() {
               />
             </div>
 
-            <div className="space-y-1">
-              <label className="block text-xs font-semibold text-foreground">Expires (Optional)</label>
-              <input
-                type="date"
-                value={editExpiresAt}
-                onChange={(e) => setEditExpiresAt(e.target.value)}
-                className="w-full h-10 px-3 rounded-lg border border-input bg-surface-low text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              />
-            </div>
+            <DatePicker
+              label="Expires (Optional)"
+              value={editExpiresAt}
+              onChange={setEditExpiresAt}
+              placeholder="No expiry"
+              className="h-10 text-sm"
+            />
 
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
               <Button type="button" variant="secondary" size="sm" onClick={() => setEditingPass(null)}>

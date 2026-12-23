@@ -157,8 +157,8 @@ export function DailyRiskGuardrailsCard({
   };
 
   return (
-    <Card className="rounded-xl bg-card border border-border p-6 space-y-5 shadow-card font-sans">
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-border/70">
+    <Card className="rounded-2xl bg-card border border-border p-4 sm:p-6 space-y-4 sm:space-y-5 shadow-card font-sans">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pb-3.5 sm:pb-4 border-b border-border/70">
         <div className="flex items-center gap-3.5">
           <span
             className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 border border-border/50 ${
@@ -208,14 +208,14 @@ export function DailyRiskGuardrailsCard({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex flex-wrap items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface-low dark:bg-muted/70 border border-border/70 text-xs">
-            <span className="text-muted-foreground font-medium">Today Net P&amp;L</span>
-            <span className={`font-mono font-semibold tabular-nums ${status.todayPnL >= 0 ? 'text-profit-text' : 'text-loss-text'}`}>
+        <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2 w-full lg:w-auto">
+          <div className="inline-flex flex-wrap items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1.5 rounded-full bg-surface-low dark:bg-muted/70 border border-border/70 text-xs">
+            <span className="text-muted-foreground font-medium whitespace-nowrap">Today Net P&amp;L</span>
+            <span className={`font-mono font-semibold tabular-nums whitespace-nowrap ${status.todayPnL >= 0 ? 'text-profit-text' : 'text-loss-text'}`}>
               <AnimatedNumber value={status.todayPnL} formatter={formatCurrency} duration={550} />
             </span>
             {status.openPositionCount > 0 && (
-              <span className="text-[11px] font-mono text-muted-foreground tabular-nums border-l border-border pl-2">
+              <span className="hidden sm:inline text-[11px] font-mono text-muted-foreground tabular-nums border-l border-border pl-2 whitespace-nowrap">
                 Realized {formatCurrency(status.realizedTodayPnL)} · Live{' '}
                 <span className={status.liveUnrealizedPnL >= 0 ? 'text-profit-text' : 'text-loss-text'}>
                   {formatCurrency(status.liveUnrealizedPnL)}
@@ -225,7 +225,7 @@ export function DailyRiskGuardrailsCard({
           </div>
 
           {!readOnly && (
-            <Button variant="outline" size="sm" icon={SlidersHorizontal} onClick={openEditModal}>
+            <Button variant="outline" size="sm" icon={SlidersHorizontal} onClick={openEditModal} className="shrink-0">
               Edit Rules
             </Button>
           )}
@@ -239,7 +239,7 @@ export function DailyRiskGuardrailsCard({
         />
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3.5">
         {meters.map((m) => {
           const MeterIcon = m.icon;
           const pctValue = Math.min(Math.round(m.ratio * 100), 999);
@@ -290,16 +290,16 @@ export function DailyRiskGuardrailsCard({
           isOpen={modalOpen}
           onClose={() => !saving && setModalOpen(false)}
           title="Edit Daily Risk Guardrails"
-          maxWidth="max-w-md"
+          maxWidth="max-w-lg"
         >
           <form onSubmit={handleSave} className="space-y-4 font-sans">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <label className="block text-xs font-semibold text-foreground">Daily Max Loss ($)</label>
+                  <label className="block text-xs font-semibold text-foreground whitespace-nowrap">Daily Max Loss ($)</label>
                   {accountEquityUsdt > 0 && draft.dailyMaxLoss > 0 && (
-                    <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
-                      {((draft.dailyMaxLoss / accountEquityUsdt) * 100).toFixed(1)}% of equity
+                    <span className="font-mono text-[11px] text-muted-foreground tabular-nums whitespace-nowrap">
+                      {((draft.dailyMaxLoss / accountEquityUsdt) * 100).toFixed(1)}% equity
                     </span>
                   )}
                 </div>
@@ -312,28 +312,36 @@ export function DailyRiskGuardrailsCard({
                   className="w-full h-10 px-3 rounded-lg border border-input bg-surface-low font-mono text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />
                 {accountEquityUsdt > 0 && (
-                  <div className="flex flex-wrap gap-1 pt-0.5">
-                    {[1, 2, 3, 5].map((pct) => (
-                      <button
-                        key={pct}
-                        type="button"
-                        onClick={() =>
-                          setDraft((p) => ({
-                            ...p,
-                            dailyMaxLoss: Math.max(1, Math.round((accountEquityUsdt * pct) / 100)),
-                          }))
-                        }
-                        className="px-2 py-0.5 rounded-full border border-border bg-muted/60 hover:bg-muted text-[10px] font-mono text-foreground cursor-pointer"
-                      >
-                        {pct}%
-                      </button>
-                    ))}
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    {[1, 2, 3, 5].map((pct) => {
+                      const presetVal = Math.max(1, Math.round((accountEquityUsdt * pct) / 100));
+                      const isActive = Number(draft.dailyMaxLoss) === presetVal;
+                      return (
+                        <button
+                          key={pct}
+                          type="button"
+                          onClick={() =>
+                            setDraft((p) => ({
+                              ...p,
+                              dailyMaxLoss: presetVal,
+                            }))
+                          }
+                          className={`px-2.5 py-0.5 rounded-full border text-[11px] font-mono transition-colors cursor-pointer ${
+                            isActive
+                              ? 'bg-primary text-primary-foreground border-primary'
+                              : 'border-border bg-muted/60 hover:bg-muted text-foreground'
+                          }`}
+                        >
+                          {pct}%
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
               </div>
 
-              <div className="space-y-1">
-                <label className="block text-xs font-semibold text-foreground">Max Trades / Day</label>
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-foreground whitespace-nowrap">Max Trades / Day</label>
                 <input
                   type="number"
                   min="1"
@@ -344,8 +352,8 @@ export function DailyRiskGuardrailsCard({
                 />
               </div>
 
-              <div className="space-y-1">
-                <label className="block text-xs font-semibold text-foreground">Max Consecutive Losses</label>
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-foreground whitespace-nowrap">Max Consecutive Losses</label>
                 <input
                   type="number"
                   min="1"
@@ -356,8 +364,8 @@ export function DailyRiskGuardrailsCard({
                 />
               </div>
 
-              <div className="space-y-1">
-                <label className="block text-xs font-semibold text-foreground">Strategy DD Alert ($)</label>
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-foreground whitespace-nowrap">Strategy DD Alert ($)</label>
                 <input
                   type="number"
                   min="0"
@@ -379,11 +387,11 @@ export function DailyRiskGuardrailsCard({
               <span>Enable guardrail breach alerts</span>
             </label>
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
-              <Button type="button" variant="secondary" size="sm" disabled={saving} onClick={() => setModalOpen(false)}>
+            <div className="grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2 pt-2 border-t border-border">
+              <Button type="button" variant="secondary" size="sm" disabled={saving} onClick={() => setModalOpen(false)} className="w-full sm:w-auto">
                 Cancel
               </Button>
-              <Button type="submit" variant="primary" size="sm" isLoading={saving}>
+              <Button type="submit" variant="primary" size="sm" isLoading={saving} className="w-full sm:w-auto">
                 Save Guardrails
               </Button>
             </div>

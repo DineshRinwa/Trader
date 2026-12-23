@@ -69,7 +69,7 @@ export function cleanupRemovedDayImages(removedFileIds = []) {
   }
 }
 
-export function DayImageThumbnails({ images = [], onRemove = null }) {
+export function DayImageThumbnails({ images = [], onRemove = null, uploading = false }) {
   const [previewIndex, setPreviewIndex] = useState(null);
   if (!Array.isArray(images) || images.length === 0) return null;
 
@@ -80,7 +80,15 @@ export function DayImageThumbnails({ images = [], onRemove = null }) {
 
   return (
     <>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+      <div
+        className={`grid gap-2.5 pt-1 ${
+          onRemove
+            ? 'grid-cols-2 sm:grid-cols-4'
+            : images.length <= 2
+            ? 'grid-cols-2'
+            : 'grid-cols-2 sm:grid-cols-3'
+        }`}
+      >
         {previewItems.map((img, idx) => {
           const { url } = img;
           return (
@@ -102,9 +110,22 @@ export function DayImageThumbnails({ images = [], onRemove = null }) {
                 />
               </button>
               {img.isPending ? (
-                <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-background/90 text-[10px] font-medium text-foreground border border-border">
-                  Pending
-                </span>
+                uploading ? (
+                  <>
+                    <div className="absolute inset-0 bg-black/40 pointer-events-none" />
+                    <span className="absolute bottom-2 left-1.5 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-background/95 text-[10px] font-semibold text-foreground border border-border shadow-sm">
+                      <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" aria-hidden="true" />
+                      Uploading...
+                    </span>
+                    <div className="absolute inset-x-0 bottom-0 h-1 bg-background/50 overflow-hidden pointer-events-none">
+                      <div className="h-full w-2/5 rounded-full bg-primary animate-upload-progress" />
+                    </div>
+                  </>
+                ) : (
+                  <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-background/90 text-[10px] font-medium text-foreground border border-border">
+                    Pending
+                  </span>
+                )
               ) : (
                 <a
                   href={url}
@@ -149,6 +170,7 @@ export function DayImageUploader({
   subFolder = '',
   images = [],
   onChange,
+  uploading = false,
 }) {
   const [driveConnected, setDriveConnected] = useState(true);
   const inputRef = useRef(null);
@@ -211,7 +233,7 @@ export function DayImageUploader({
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
-          disabled={!driveConnected}
+          disabled={!driveConnected || uploading}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border bg-background hover:bg-muted text-xs font-medium text-foreground transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <ImagePlus className="w-3.5 h-3.5" aria-hidden="true" />
@@ -225,7 +247,7 @@ export function DayImageUploader({
         </p>
       )}
 
-      <DayImageThumbnails images={images} onRemove={handleRemove} />
+      <DayImageThumbnails images={images} onRemove={handleRemove} uploading={uploading} />
     </div>
   );
 }
