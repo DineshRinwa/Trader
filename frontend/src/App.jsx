@@ -43,6 +43,7 @@ import { bybitService } from '@/services/bybitService';
 import { riskGuardrailsService } from '@/services/riskGuardrailsService';
 import { evaluateGuardrailStatus } from '@/features/risk/DailyRiskGuardrailsCard';
 import { calculatePerformanceMetrics } from '@/utils/calculations';
+import { shouldShowFailureView, shouldShowWakingView } from '@/utils/connectionRecovery';
 import { useDisclosure } from '@/hooks/useDisclosure';
 import { WifiOff, RefreshCw, Layers, Clock } from 'lucide-react';
 import { driveService } from '@/services/driveService';
@@ -216,6 +217,7 @@ function MainAppLayout() {
     serverError,
     isOfflineMode,
     isRetrying,
+    isWakingUp,
     checkConnection,
     enableOfflineMode,
   } = useGlobalData();
@@ -531,8 +533,52 @@ function MainAppLayout() {
     setActiveTab('journal');
   };
 
+  // Show friendly cold-start screen while waking a sleeping Render backend
+  if (
+    shouldShowWakingView({
+      isWakingUp,
+      serverStatus,
+      isOfflineMode,
+      tradesCount: trades.length,
+      patternsCount: patterns.length,
+    })
+  ) {
+    return (
+      <div className="min-h-screen w-screen flex items-center justify-center p-4 bg-background font-sans">
+        <div className="max-w-md w-full rounded-xl p-6 sm:p-8 space-y-5 border border-border bg-card shadow-sm text-center">
+          <div className="w-10 h-10 mx-auto rounded-full border-2 border-primary border-t-transparent animate-spin" />
+          <div className="space-y-1.5">
+            <h1 className="text-lg font-semibold text-foreground tracking-tight">
+              Waking up backend server...
+            </h1>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              The server went to sleep after inactivity. Connecting automatically — this usually takes 30–50 seconds.
+            </p>
+          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={enableOfflineMode}
+            className="mx-auto"
+          >
+            Work in Offline Mode
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   // If server is unreachable and no offline mode chosen
-  if (serverStatus === 'disconnected' && !isOfflineMode && trades.length === 0 && patterns.length === 0 && !isLoading) {
+  if (
+    shouldShowFailureView({
+      serverStatus,
+      isWakingUp,
+      isOfflineMode,
+      tradesCount: trades.length,
+      patternsCount: patterns.length,
+      isLoading,
+    })
+  ) {
     return (
       <ServerFailureView
         error={serverError}

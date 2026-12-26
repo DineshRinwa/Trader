@@ -1,24 +1,40 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { apiClient } from '@/services/apiClient';
+import { isLocalhostHost, runHealthCheckWithWakeRetry } from '@/utils/connectionRecovery';
 
 const GlobalDataContext = createContext(null);
+
+const isLocalhost =
+  typeof window !== 'undefined' && isLocalhostHost(window.location.hostname);
 
 export function GlobalDataProvider({ children }) {
   const [serverStatus, setServerStatus] = useState('checking'); // 'checking' | 'connected' | 'degraded' | 'disconnected'
   const [serverError, setServerError] = useState(null);
   const [isOfflineMode, setIsOfflineMode] = useState(false);
   const [isRetrying, setIsRetrying] = useState(false);
+  const [isWakingUp, setIsWakingUp] = useState(false);
+  const wakingRef = useRef(false);
+  const lastErrorRef = useRef(null);
 
   // Monitor live apiClient connection events
   useEffect(() => {
     const unsubscribe = apiClient.subscribe(({ isOnline, isDegraded, error }) => {
       if (!isOnline) {
+        if (wakingRef.current) {
+          if (error) lastErrorRef.current = error;
+          return;
+        }
         setServerStatus('disconnected');
         setServerError(error);
       } else if (isDegraded) {
+        wakingRef.current = false;
+        setIsWakingUp(false);
         setServerStatus('degraded');
         setServerError(error);
       } else {
+        wakingRef.current = false;
+        setIsWakingUp(false);
+        lastErrorRef.current = null;
         setServerStatus('connected');
         setServerError(null);
       }
@@ -47,7 +63,7 @@ export function GlobalDataProvider({ children }) {
       }
     };
 
-    const intervalId = setInterval(probe, 15000);
+    const intervalId = setInterval(probe, 4000);
     document.addEventListener('visibilitychange', probe);
     return () => {
       clearInterval(intervalId);
@@ -55,21 +71,38 @@ export function GlobalDataProvider({ children }) {
     };
   }, [serverStatus]);
 
-  const checkConnection = useCallback(async () => {
+  const checkConnection = useCallback(async ({ allowWakeRetry = !isLocalhost } = {}) => {
     setIsRetrying(true);
+    wakingRef.current = allowWakeRetry;
+    lastErrorRef.current = null;
+
     try {
-      const result = await apiClient.checkHealth();
-      if (result.isOnline) {
-        setServerStatus(result.data?.success ? 'connected' : 'degraded');
+      const outcome = await runHealthCheckWithWakeRetry({
+        checkHealth: () => apiClient.checkHealth(),
+        allowWakeRetry,
+        maxAttempts: 15,
+        retryDelayMs: 3500,
+        onWakingChange: (nextWaking) => {
+          wakingRef.current = nextWaking;
+          setIsWakingUp(nextWaking);
+        },
+      });
+
+      if (outcome.status === 'connected' || outcome.status === 'degraded') {
+        lastErrorRef.current = null;
+        setServerStatus(outcome.status);
         setServerError(null);
-      } else {
-        setServerStatus('disconnected');
-        setServerError(new Error('Backend server is currently unreachable.'));
+        return true;
       }
-    } catch (err) {
+
       setServerStatus('disconnected');
-      setServerError(err);
+      setServerError(
+        lastErrorRef.current || outcome.error || new Error('Backend server is currently unreachable.')
+      );
+      return false;
     } finally {
+      wakingRef.current = false;
+      setIsWakingUp(false);
       setIsRetrying(false);
     }
   }, []);
@@ -88,6 +121,7 @@ export function GlobalDataProvider({ children }) {
     serverError,
     isOfflineMode,
     isRetrying,
+    isWakingUp,
     checkConnection,
     enableOfflineMode,
     exitOfflineMode,

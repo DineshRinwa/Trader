@@ -41,9 +41,16 @@ export function ServerFailureView({ error, onRetry, onEnableOffline, isRetrying 
             </code>
             .
           </p>
-          <p className="text-xs text-muted-foreground/80">
-            Ensure your backend server is running (<kbd className="px-1.5 py-0.5 rounded bg-muted text-foreground">npm run dev</kbd> in <code className="text-foreground">backend/</code>) and your database connection string in <code className="text-foreground">.env</code> is reachable.
-          </p>
+          {typeof window !== 'undefined' &&
+          (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') ? (
+            <p className="text-xs text-muted-foreground/80">
+              Ensure your backend server is running (<kbd className="px-1.5 py-0.5 rounded bg-muted text-foreground">npm run dev</kbd> in <code className="text-foreground">backend/</code>) and your database connection string in <code className="text-foreground">.env</code> is reachable.
+            </p>
+          ) : (
+            <p className="text-xs text-muted-foreground/80">
+              The cloud backend server may be sleeping after inactivity or restarting. Click <strong>Retry Connection</strong> to wake it up — this usually takes 30–50 seconds.
+            </p>
+          )}
         </div>
 
         {/* Diagnostics Accordion */}
