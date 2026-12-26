@@ -78,12 +78,16 @@ export function ThemeProvider({ children }) {
     }
 
     const rect = event?.currentTarget?.getBoundingClientRect?.();
-    const x = rect ? rect.left + rect.width / 2 : window.innerWidth - 40;
-    const y = rect ? rect.top + rect.height / 2 : 32;
-    const endRadius = Math.hypot(
-      Math.max(x, window.innerWidth - x),
-      Math.max(y, window.innerHeight - y)
+    const viewportWidth = Math.max(window.innerWidth, document.documentElement.clientWidth || 0);
+    const viewportHeight = Math.max(
+      window.innerHeight,
+      document.documentElement.clientHeight || 0,
+      window.visualViewport?.height || 0
     );
+    const x = rect ? rect.left + rect.width / 2 : viewportWidth - 40;
+    const y = rect ? rect.top + rect.height / 2 : 32;
+    const endRadius =
+      Math.hypot(Math.max(x, viewportWidth - x), Math.max(y, viewportHeight - y)) + 8;
 
     const transition = document.startViewTransition(() => {
       flushSync(() => {
@@ -101,8 +105,8 @@ export function ThemeProvider({ children }) {
             ],
           },
           {
-            duration: 2200,
-            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            duration: 1600,
+            easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
             pseudoElement: '::view-transition-new(root)',
           }
         );

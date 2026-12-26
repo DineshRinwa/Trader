@@ -123,7 +123,7 @@ export function TopHeader({
 
   return (
     <>
-      <header className="sticky top-0 z-30 -mx-4 md:-mx-6 px-4 md:px-6 pt-4 sm:pt-5 pb-3 bg-background/90 backdrop-blur-md flex items-center justify-between gap-2 xl:gap-4 font-sans transition-colors duration-150">
+      <header className="sticky top-0 z-30 -mx-4 md:-mx-6 px-4 md:px-6 pt-4 sm:pt-5 pb-3 bg-background/90 backdrop-blur-md flex items-center justify-between gap-2 xl:gap-4 font-sans">
         {/* Brand Mark */}
         <button
           type="button"
@@ -161,7 +161,7 @@ export function TopHeader({
                 className={`relative inline-flex items-center gap-1.5 xl:gap-2 px-2.5 xl:px-4 py-2 rounded-full text-xs xl:text-[13px] font-semibold whitespace-nowrap transition-colors duration-200 active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                   isActive
                     ? 'text-primary-foreground'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+                    : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
                 {isActive && (

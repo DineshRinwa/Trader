@@ -362,6 +362,7 @@ export function TradeJournalView({
   const handledInitialOrderRef = useRef(null);
   const handledInitialTradeRef = useRef(null);
   const savedBaselineRef = useRef(null);
+  const initialFormSnapshotRef = useRef(null);
 
   const loadAll = useCallback(async () => {
     setIsLoading(true);
@@ -691,30 +692,8 @@ export function TradeJournalView({
   const [pendingSwitchTarget, setPendingSwitchTarget] = useState(null);
 
   const hasUnsavedChanges = useMemo(() => {
-    if (readOnly || !activeKey) return false;
-    if (savedBaselineRef.current) {
-      return JSON.stringify(formData) !== savedBaselineRef.current;
-    }
-    return Boolean(
-      formData.patternId ||
-        formData.entryReason?.trim() ||
-        formData.marketCondition?.trim() ||
-        formData.coinCondition?.trim() ||
-        formData.plannedExit?.trim() ||
-        formData.prePsychology?.trim() ||
-        formData.volumeCondition?.trim() ||
-        formData.slReason?.trim() ||
-        formData.exitMarketCondition?.trim() ||
-        formData.liqHit?.trim() ||
-        formData.postPsychology?.trim() ||
-        formData.mistakes?.trim() ||
-        formData.bestExecution?.trim() ||
-        formData.nextTimeImprovement?.trim() ||
-        (formData.preImages?.length || 0) > 0 ||
-        (formData.slImages?.length || 0) > 0 ||
-        (formData.tpImages?.length || 0) > 0 ||
-        (formData.mistakeTags?.length || 0) > 0
-    );
+    if (readOnly || !activeKey || !initialFormSnapshotRef.current) return false;
+    return JSON.stringify(formData) !== initialFormSnapshotRef.current;
   }, [readOnly, activeKey, formData]);
 
   useEffect(() => {
@@ -798,6 +777,7 @@ export function TradeJournalView({
               : null,
         };
         savedBaselineRef.current = JSON.stringify(nextForm);
+        initialFormSnapshotRef.current = savedBaselineRef.current;
         initialImagesRef.current = {
           preImages: ownPreImages,
           slImages: nextForm.slImages,
@@ -817,7 +797,7 @@ export function TradeJournalView({
               ? 'SL_HIT'
               : 'TP_HIT'
             : 'PRE_TRADE';
-        setFormData({
+        const initialForm = {
           ...EMPTY_FORM,
           ...fallbackItem,
           orderKey: resolvedKey,
@@ -835,11 +815,15 @@ export function TradeJournalView({
           followedPlan:
             typeof parentPre?.followedPlan === 'boolean' ? parentPre.followedPlan : null,
           exitSession: targetSubPage === 'COMPLETED' ? autoCloseSession : '',
-        });
+        };
+        initialFormSnapshotRef.current = JSON.stringify(initialForm);
+        setFormData(initialForm);
         return;
       }
 
-      setFormData({ ...EMPTY_FORM, orderKey: resolvedKey });
+      const initialForm = { ...EMPTY_FORM, orderKey: resolvedKey };
+      initialFormSnapshotRef.current = JSON.stringify(initialForm);
+      setFormData(initialForm);
     },
     [savedJournals, subPage]
   );
@@ -926,6 +910,8 @@ export function TradeJournalView({
         selectByKey(displayedQueue[0].orderKey, displayedQueue[0].raw, subPage);
       } else {
         setActiveKey('');
+        savedBaselineRef.current = null;
+        initialFormSnapshotRef.current = null;
         setFormData(EMPTY_FORM);
       }
     }
@@ -1041,6 +1027,7 @@ export function TradeJournalView({
         tpImages: Array.isArray(saved.tpImages) ? saved.tpImages : tpRes.savedImages,
       };
       savedBaselineRef.current = JSON.stringify(nextForm);
+      initialFormSnapshotRef.current = savedBaselineRef.current;
       initialImagesRef.current = {
         preImages: nextForm.preImages,
         slImages: nextForm.slImages,
@@ -1064,18 +1051,20 @@ export function TradeJournalView({
       setSavedJournals((prev) => prev.filter((j) => j.id !== formData.id));
       setConfirmDeleteJournal(false);
       savedBaselineRef.current = null;
-      setFormData((prev) => ({
+      const clearedForm = {
         ...EMPTY_FORM,
-        orderKey: prev.orderKey,
-        tradeId: prev.tradeId,
-        bybitOrderId: prev.bybitOrderId,
-        symbol: prev.symbol,
-        side: prev.side,
-        orderType: prev.orderType,
-        entryPrice: prev.entryPrice,
-        stopLoss: prev.stopLoss,
-        takeProfit: prev.takeProfit,
-      }));
+        orderKey: formData.orderKey,
+        tradeId: formData.tradeId,
+        bybitOrderId: formData.bybitOrderId,
+        symbol: formData.symbol,
+        side: formData.side,
+        orderType: formData.orderType,
+        entryPrice: formData.entryPrice,
+        stopLoss: formData.stopLoss,
+        takeProfit: formData.takeProfit,
+      };
+      initialFormSnapshotRef.current = JSON.stringify(clearedForm);
+      setFormData(clearedForm);
       onJournalSaved?.();
       toast.success('Trade journal deleted.');
     } catch (err) {
