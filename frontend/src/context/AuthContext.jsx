@@ -5,9 +5,9 @@ const AuthContext = createContext(null);
 const AUTH_CHANNEL = 'nag_auth_sync';
 
 export function AuthProvider({ children }) {
-  const [status, setStatus] = useState('checking'); // 'checking' | 'authenticated' | 'unauthenticated'
-  const [role, setRole] = useState(null); // 'admin' | 'viewer' | null
-  const [label, setLabel] = useState(null);
+  const [status, setStatus] = useState('authenticated');
+  const [role, setRole] = useState('viewer'); // 'admin' | 'viewer'
+  const [label, setLabel] = useState('Public Proof of Work');
   const channelRef = useRef(null);
 
   const checkSession = useCallback(async () => {

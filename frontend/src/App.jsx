@@ -861,29 +861,6 @@ function MainAppLayout() {
   );
 }
 
-function AuthGate() {
-  const { status } = useAuth();
-
-  if (status === 'checking') {
-    return (
-      <div className="min-h-screen w-full bg-background text-foreground font-sans flex items-center justify-center p-4">
-        <div className="rounded-xl bg-card border border-border shadow-card px-6 py-5 flex items-center gap-3 text-sm text-muted-foreground">
-          <RefreshCw className="w-4 h-4 animate-spin text-foreground" aria-hidden="true" />
-          <span>Loading workspace...</span>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <GlobalDataProvider>
-      <FilterProvider>
-        <MainAppLayout />
-      </FilterProvider>
-    </GlobalDataProvider>
-  );
-}
-
 export default function App() {
   return (
     <MotionConfig reducedMotion="user">
@@ -891,7 +868,11 @@ export default function App() {
         <ThemeProvider>
           <ToastProvider>
             <AuthProvider>
-              <AuthGate />
+              <GlobalDataProvider>
+                <FilterProvider>
+                  <MainAppLayout />
+                </FilterProvider>
+              </GlobalDataProvider>
             </AuthProvider>
           </ToastProvider>
         </ThemeProvider>
