@@ -22,3 +22,7 @@ npm-debug.log*
 yarn-debug.log*
 .DS_Store
 *.local
+
+stitch_project/
+stitch_project_showcase_portfolio 2.o/
+ponytail/
