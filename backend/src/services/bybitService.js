@@ -38,6 +38,31 @@ function persistProtectionCache() {
   appSettingsService.set('live_protection_cache', Object.fromEntries(entries)).catch(() => {});
 }
 
+const liveOpenTimeCache = new Map();
+let openTimeCacheLoaded = false;
+
+async function ensureOpenTimeCacheLoaded() {
+  if (openTimeCacheLoaded) return;
+  openTimeCacheLoaded = true;
+  try {
+    const saved = await appSettingsService.get('live_open_time_cache');
+    if (saved && typeof saved === 'object') {
+      for (const [key, val] of Object.entries(saved)) {
+        if (val && val.openTime && val.side) {
+          liveOpenTimeCache.set(key, val);
+        }
+      }
+    }
+  } catch {
+    // Non-fatal: start with empty in-memory cache
+  }
+}
+
+function persistOpenTimeCache() {
+  const entries = Array.from(liveOpenTimeCache.entries()).slice(-50);
+  appSettingsService.set('live_open_time_cache', Object.fromEntries(entries)).catch(() => {});
+}
+
 const RECV_WINDOW = '5000';
 
 // Bybit V5 strict rule: time range between startTime and endTime cannot exceed 7 days (Error 10001).
@@ -61,6 +86,46 @@ function create7DayWindows(startTime, endTime) {
   return windows;
 }
 
+const TIME_SYNC_TTL_MS = 5 * 60 * 1000;
+const timeOffsetByBaseUrl = new Map();
+const timeSyncInFlight = new Map();
+
+async function syncServerTimeOffset(baseUrl, force = false) {
+  const cached = timeOffsetByBaseUrl.get(baseUrl);
+  if (!force && cached && Date.now() - cached.syncedAt < TIME_SYNC_TTL_MS) {
+    return cached.offsetMs;
+  }
+
+  if (timeSyncInFlight.has(baseUrl)) {
+    return timeSyncInFlight.get(baseUrl);
+  }
+
+  const syncPromise = (async () => {
+    try {
+      const res = await fetch(`${baseUrl}/v5/market/time`);
+      const data = await res.json().catch(() => ({}));
+      const timeNano = data?.result?.timeNano;
+      const serverMs = timeNano
+        ? Number(BigInt(timeNano) / 1000000n)
+        : Number(data?.time || (data?.result?.timeSecond ? Number(data.result.timeSecond) * 1000 : 0));
+
+      if (Number.isFinite(serverMs) && serverMs > 0) {
+        const offsetMs = serverMs - Date.now();
+        timeOffsetByBaseUrl.set(baseUrl, { offsetMs, syncedAt: Date.now() });
+        return offsetMs;
+      }
+    } catch {
+      // Non-fatal: fall back to last known offset or 0
+    } finally {
+      timeSyncInFlight.delete(baseUrl);
+    }
+    return cached?.offsetMs ?? 0;
+  })();
+
+  timeSyncInFlight.set(baseUrl, syncPromise);
+  return syncPromise;
+}
+
 /**
  * Generates Bybit V5 HMAC-SHA256 signature
  * Rule: HMAC-SHA256(timestamp + apiKey + recvWindow + (queryString or body), apiSecret)
@@ -77,14 +142,15 @@ export const bybitService = {
   /**
    * Executes a signed request against Bybit V5 API
    */
-  async request({ endpoint, method = 'GET', params = {}, configOverride = null }) {
+  async request({ endpoint, method = 'GET', params = {}, configOverride = null, _retriedTimeSync = false }) {
     const config = configOverride || loadBybitConfig();
     if (!config.apiKey || !config.apiSecret) {
       throw new Error('Bybit API key or secret not configured');
     }
 
     const baseUrl = getBybitBaseUrl(config.environment);
-    const timestamp = Date.now().toString();
+    const offsetMs = await syncServerTimeOffset(baseUrl, false);
+    const timestamp = String(Date.now() + offsetMs);
 
     let url = `${baseUrl}${endpoint}`;
     let queryOrBody = '';
@@ -140,6 +206,16 @@ export const bybitService = {
     }
 
     if (data.retCode !== 0) {
+      if (data.retCode === 10002 && !_retriedTimeSync) {
+        await syncServerTimeOffset(baseUrl, true);
+        return this.request({
+          endpoint,
+          method,
+          params,
+          configOverride,
+          _retriedTimeSync: true,
+        });
+      }
       const err = new Error(`Bybit API Error (${data.retCode}): ${data.retMsg}`);
       err.retCode = data.retCode;
       throw err;
@@ -1015,51 +1091,100 @@ export const bybitService = {
     const accountMarginMode = String(accountInfo?.marginMode || '').toUpperCase();
     const activeRawPositions = rawList.filter((p) => parseFloat(p.size || '0') > 0);
 
-    // Fetch recent executions per active symbol to get the true opening fill time & orderId
-    // (Bybit /v5/position/list createdTime reflects when the symbol slot was first ever created, not the current trade)
-    const openMetaByPosition = new Map();
-    await Promise.all(
-      activeRawPositions.map(async (p) => {
-        try {
-          const execRes = await this.request({
-            endpoint: '/v5/execution/list',
-            params: { category, symbol: p.symbol, limit: 100 },
-          });
-          const fills = (execRes?.list || [])
-            .filter((e) => !e.execType || e.execType === 'Trade')
-            .map((e) => ({
-              orderId: e.orderId || null,
-              side: e.side,
-              closedSize: parseFloat(e.closedSize || '0'),
-              execTime: parseInt(e.execTime || '0', 10),
-            }))
-            .sort((a, b) => b.execTime - a.execTime);
+    await ensureOpenTimeCacheLoaded();
 
+    const activePosKeys = new Set(
+      activeRawPositions.map((p) => `${p.symbol}_${p.positionIdx || 0}`)
+    );
+    let openTimeCacheDirty = false;
+    for (const cachedKey of liveOpenTimeCache.keys()) {
+      if (!activePosKeys.has(cachedKey)) {
+        liveOpenTimeCache.delete(cachedKey);
+        openTimeCacheDirty = true;
+      }
+    }
+
+    // Resolve true opening fill time once per newly opened position (and cache in PostgreSQL)
+    // so partial closes and multi-day holds keep exact openTime without falling back to symbol slot createdTime.
+    const openMetaByPosition = new Map();
+    const positionsToResolve = [];
+    for (const p of activeRawPositions) {
+      const posKey = `${p.symbol}_${p.positionIdx || 0}`;
+      const normSide = p.side?.toLowerCase() === 'buy' ? 'LONG' : 'SHORT';
+      const cached = liveOpenTimeCache.get(posKey);
+      if (cached && cached.side === normSide && cached.openTime) {
+        openMetaByPosition.set(posKey, {
+          openTime: cached.openTime,
+          openOrderId: cached.openOrderId || null,
+        });
+      } else {
+        positionsToResolve.push({ p, posKey, normSide });
+      }
+    }
+
+    await Promise.all(
+      positionsToResolve.map(async ({ p, posKey, normSide }) => {
+        try {
           const entrySide = p.side?.toLowerCase() === 'buy' ? 'Buy' : 'Sell';
+          let remainingSize = parseFloat(p.size || '0');
           let currentOpenTime = null;
           let currentOpenOrderId = null;
-          for (const fill of fills) {
-            if (fill.closedSize > 0) {
-              // Reached a previous position close — stop walking back
-              if (currentOpenTime) break;
-              continue;
-            }
-            if (fill.side === entrySide) {
-              currentOpenTime = fill.execTime;
-              currentOpenOrderId = fill.orderId;
+
+          const now = Date.now();
+          const maxWindows = 6; // Up to ~42 days back in <= 7-day Bybit chunks
+          for (let w = 0; w < maxWindows && remainingSize > 1e-8; w += 1) {
+            const endTime = now - w * MAX_CHUNK_MS;
+            const startTime = endTime - MAX_CHUNK_MS;
+            const execRes = await this.request({
+              endpoint: '/v5/execution/list',
+              params: { category, symbol: p.symbol, startTime, endTime, limit: 100 },
+            });
+            const fills = (execRes?.list || [])
+              .filter((e) => !e.execType || e.execType === 'Trade')
+              .map((e) => ({
+                orderId: e.orderId || null,
+                side: e.side,
+                execQty: parseFloat(e.execQty || '0'),
+                closedSize: parseFloat(e.closedSize || '0'),
+                execTime: parseInt(e.execTime || '0', 10),
+              }))
+              .sort((a, b) => b.execTime - a.execTime);
+
+            for (const fill of fills) {
+              if (fill.closedSize > 0) {
+                remainingSize += fill.closedSize;
+              }
+              if (fill.side === entrySide && fill.execQty > 0) {
+                remainingSize -= fill.execQty;
+                currentOpenTime = fill.execTime;
+                currentOpenOrderId = fill.orderId;
+                if (remainingSize <= 1e-8) break;
+              }
             }
           }
+
           if (currentOpenTime) {
-            openMetaByPosition.set(`${p.symbol}_${p.positionIdx || 0}`, {
+            const meta = {
+              side: normSide,
+              openTime: currentOpenTime,
+              openOrderId: currentOpenOrderId,
+            };
+            openMetaByPosition.set(posKey, {
               openTime: currentOpenTime,
               openOrderId: currentOpenOrderId,
             });
+            liveOpenTimeCache.set(posKey, meta);
+            openTimeCacheDirty = true;
           }
         } catch {
           // Non-fatal fallback to position createdTime/updatedTime
         }
       })
     );
+
+    if (openTimeCacheDirty) {
+      persistOpenTimeCache();
+    }
 
     return activeRawPositions.map((p) => {
       const posKey = `${p.symbol}_${p.positionIdx || 0}`;

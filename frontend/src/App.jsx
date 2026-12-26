@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
+import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
 import { FilterProvider, useFilters } from '@/context/FilterContext';
 import { ThemeProvider } from '@/context/ThemeContext';
 import { ToastProvider, useToast } from '@/context/ToastContext';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { GlobalDataProvider, useGlobalData } from '@/context/GlobalDataContext';
-import { LoginGate } from '@/features/auth/LoginGate';
 import { GlobalErrorBoundary } from '@/components/feedback/GlobalErrorBoundary';
 import { ServerFailureView } from '@/components/feedback/ServerFailureView';
 import { TopHeader } from '@/components/layout/TopHeader';
@@ -75,6 +75,46 @@ function MainAppLayout() {
   const refreshInFlightRef = useRef(false);
   const [riskRules, setRiskRules] = useState(null);
   const lastGuardrailToastRef = useRef('');
+  const mainRef = useRef(null);
+  const [launchState, setLaunchState] = useState({ x: 0, y: -120, scale: 0.94 });
+
+  const handleSelectTab = useCallback((nextTab, sourceRect = null) => {
+    if (sourceRect && typeof window !== 'undefined') {
+      const mainRect = mainRef.current?.getBoundingClientRect();
+      const btnCenterX = sourceRect.left + sourceRect.width / 2;
+      const btnCenterY = sourceRect.top + sourceRect.height / 2;
+      const anchorX = mainRect ? mainRect.left + mainRect.width / 2 : window.innerWidth / 2;
+      const anchorY = mainRect ? mainRect.top + 220 : window.innerHeight * 0.4;
+      setLaunchState({
+        x: Math.round(btnCenterX - anchorX),
+        y: Math.round(btnCenterY - anchorY),
+        scale: 0.08,
+      });
+    } else {
+      setLaunchState({ x: 0, y: -24, scale: 0.94 });
+    }
+    setActiveTab(nextTab);
+  }, []);
+
+  // Preload lazy tab chunks quietly when idle so tab switches have zero skeleton flash
+  useEffect(() => {
+    const preload = () => {
+      import('@/features/analytics/AnalyticsView').catch(() => {});
+      import('@/features/patterns/StrategiesHubView').catch(() => {});
+      import('@/features/notes/NotesMacroView').catch(() => {});
+      import('@/features/day/DayDetailView').catch(() => {});
+      import('@/features/journal/TradeJournalView').catch(() => {});
+      if (isAdmin) {
+        import('@/features/profile/ProfileView').catch(() => {});
+      }
+    };
+    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(preload, { timeout: 1500 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = setTimeout(preload, 900);
+    return () => clearTimeout(timer);
+  }, [isAdmin]);
 
   const patternModal = useDisclosure();
 
@@ -529,7 +569,7 @@ function MainAppLayout() {
       <div className="max-w-[1360px] mx-auto px-4 md:px-6 pt-0 pb-24 lg:pb-8 flex flex-col gap-6">
         <TopHeader
           activeTab={activeTab}
-          setActiveTab={setActiveTab}
+          setActiveTab={handleSelectTab}
           lastSyncAt={lastSyncAt}
         />
 
@@ -555,10 +595,36 @@ function MainAppLayout() {
           </div>
         )}
 
-        <main id="main-content" className="flex flex-col gap-6 focus:outline-none focus-visible:outline-none">
+        <main ref={mainRef} id="main-content" className="overflow-x-clip focus:outline-none focus-visible:outline-none">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={activeTab}
+              style={{ transformOrigin: '50% 220px' }}
+              initial={{
+                opacity: 0.15,
+                scale: launchState.scale,
+                x: launchState.x,
+                y: launchState.y,
+                borderRadius: '28px',
+              }}
+              animate={{
+                opacity: 1,
+                scale: 1,
+                x: 0,
+                y: 0,
+                borderRadius: '0px',
+              }}
+              exit={{
+                opacity: 0,
+                scale: 0.96,
+                transition: { duration: 0.12, ease: [0.4, 0, 1, 1] },
+              }}
+              transition={{ type: 'spring', stiffness: 250, damping: 27, mass: 0.85 }}
+              className="flex flex-col gap-6"
+            >
           {/* 1. DASHBOARD TAB */}
           {activeTab === 'dashboard' && (
-            <div className="flex flex-col gap-6 animate-fade-in">
+            <div className="flex flex-col gap-6">
               {/* Page Header & Filter Row */}
               <section className="flex flex-col md:flex-row md:items-end justify-between gap-4">
                 <div className="flex flex-col gap-1">
@@ -631,18 +697,13 @@ function MainAppLayout() {
                 patterns={patterns}
                 onBack={() => setActiveTab('calendar')}
                 onOpenTradeJournal={handleOpenJournalForTrade}
-                onOpenJournalTab={() => setActiveTab('journal')}
-                onOpenNotesMacro={(dateStr) => {
-                  setNotesFilterDate(dateStr);
-                  setActiveTab('notes-macro');
-                }}
               />
             </Suspense>
           )}
 
           {/* 3. CALENDAR TAB */}
           {activeTab === 'calendar' && (
-            <div className="animate-fade-in font-sans">
+            <div className="font-sans">
               <CalendarView
                 trades={filteredTrades}
                 onSelectDate={handleOpenDayDetail}
@@ -780,6 +841,8 @@ function MainAppLayout() {
               />
             </Suspense>
           )}
+            </motion.div>
+          </AnimatePresence>
         </main>
       </div>
 
@@ -806,14 +869,10 @@ function AuthGate() {
       <div className="min-h-screen w-full bg-background text-foreground font-sans flex items-center justify-center p-4">
         <div className="rounded-xl bg-card border border-border shadow-card px-6 py-5 flex items-center gap-3 text-sm text-muted-foreground">
           <RefreshCw className="w-4 h-4 animate-spin text-foreground" aria-hidden="true" />
-          <span>Checking session...</span>
+          <span>Loading workspace...</span>
         </div>
       </div>
     );
-  }
-
-  if (status === 'unauthenticated') {
-    return <LoginGate />;
   }
 
   return (
@@ -827,14 +886,16 @@ function AuthGate() {
 
 export default function App() {
   return (
-    <GlobalErrorBoundary>
-      <ThemeProvider>
-        <ToastProvider>
-          <AuthProvider>
-            <AuthGate />
-          </AuthProvider>
-        </ToastProvider>
-      </ThemeProvider>
-    </GlobalErrorBoundary>
+    <MotionConfig reducedMotion="user">
+      <GlobalErrorBoundary>
+        <ThemeProvider>
+          <ToastProvider>
+            <AuthProvider>
+              <AuthGate />
+            </AuthProvider>
+          </ToastProvider>
+        </ThemeProvider>
+      </GlobalErrorBoundary>
+    </MotionConfig>
   );
 }

@@ -18,9 +18,11 @@ function formatPrice(val) {
 function formatLiveDuration(createdMs, nowMs = Date.now()) {
   if (!createdMs || nowMs <= createdMs) return '—';
   const totalSec = Math.floor((nowMs - createdMs) / 1000);
-  const hrs = Math.floor(totalSec / 3600);
+  const days = Math.floor(totalSec / 86400);
+  const hrs = Math.floor((totalSec % 86400) / 3600);
   const mins = Math.floor((totalSec % 3600) / 60);
   const secs = totalSec % 60;
+  if (days > 0) return `${days}d ${hrs}h ${mins}m`;
   if (hrs > 0) return `${hrs}h ${mins}m`;
   if (mins > 0) return `${mins}m ${secs}s`;
   return `${secs}s`;
@@ -143,6 +145,7 @@ export function LiveOrdersCard({ onOpenJournal }) {
   }, [positions.length]);
 
   const totalActive = positions.length + openOrders.length;
+  const totalUnrealizedPnL = positions.reduce((sum, p) => sum + (Number(p.unrealisedPnl) || 0), 0);
 
   if (isLoading) {
     return (
@@ -201,7 +204,20 @@ export function LiveOrdersCard({ onOpenJournal }) {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {positions.length > 0 && (
+            <span
+              className={`font-mono text-[11px] font-semibold px-3 py-1 rounded-full tabular-nums whitespace-nowrap ${
+                totalUnrealizedPnL > 0
+                  ? 'bg-profit-surface text-on-profit-surface'
+                  : totalUnrealizedPnL < 0
+                  ? 'bg-loss-surface text-on-loss-surface'
+                  : 'bg-muted text-foreground'
+              }`}
+            >
+              uPnL: {formatCurrency(totalUnrealizedPnL)}
+            </span>
+          )}
           <span className="font-mono text-[11px] font-medium px-3 py-1 rounded-full bg-profit-surface text-on-profit-surface tabular-nums whitespace-nowrap">
             {positions.length} Live
           </span>
@@ -266,7 +282,7 @@ export function LiveOrdersCard({ onOpenJournal }) {
                     <col className="w-[95px]" />
                     <col className="w-[85px]" />
                     <col className="w-[85px]" />
-                    <col className="w-[85px]" />
+                    <col className="w-[100px]" />
                     <col className="w-[115px]" />
                     <col className="w-[125px]" />
                     {onOpenJournal && <col className="w-[125px]" />}

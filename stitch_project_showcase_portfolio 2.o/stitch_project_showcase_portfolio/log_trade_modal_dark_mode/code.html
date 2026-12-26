@@ -1,0 +1,294 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Log Trade Modal (Dark Mode) — Talmo Trade</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'profit': '#10B981',
+        'profit-deep': '#047857',
+        'loss': '#EF4444',
+        'loss-deep': '#B91C1C',
+        'warning': '#D97706',
+        'light-primary': '#0A0A0A',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#18181B',
+        'light-on-primary-container': '#A1A1AA',
+        'light-secondary': '#52524E',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E5E5E2',
+        'light-on-secondary-container': '#1C1C1A',
+        'light-background': '#E5E5E2',
+        'light-on-background': '#0A0A0A',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#0A0A0A',
+        'light-surface-container-low': '#F7F7F5',
+        'light-surface-container': '#F2F2EE',
+        'light-surface-container-high': '#E8E8E4',
+        'light-on-surface-variant': '#5C5C58',
+        'light-outline': '#71716C',
+        'light-outline-variant': '#D6D6D0',
+        'light-profit-surface': '#ECFDF5',
+        'light-on-profit-surface': '#065F46',
+        'light-loss-surface': '#FEF2F2',
+        'light-on-loss-surface': '#991B1B',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'dark-primary': '#F4F4F5',
+        'dark-on-primary': '#0A0A0A',
+        'dark-primary-container': '#27272A',
+        'dark-on-primary-container': '#E4E4E7',
+        'dark-secondary': '#A1A1AA',
+        'dark-on-secondary': '#18181B',
+        'dark-secondary-container': '#27272A',
+        'dark-on-secondary-container': '#D4D4D8',
+        'dark-background': '#0E0E10',
+        'dark-on-background': '#F4F4F5',
+        'dark-surface': '#18181B',
+        'dark-on-surface': '#F4F4F5',
+        'dark-surface-container-low': '#141416',
+        'dark-surface-container': '#222226',
+        'dark-surface-container-high': '#2C2C31',
+        'dark-on-surface-variant': '#A1A1AA',
+        'dark-outline': '#71717A',
+        'dark-outline-variant': '#27272A',
+        'dark-profit-surface': '#064E3B',
+        'dark-on-profit-surface': '#A7F3D0',
+        'dark-loss-surface': '#450A0A',
+        'dark-on-loss-surface': '#FECACA',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Urbanist"', 'sans-serif'],
+        'headline': ['"Urbanist"', 'sans-serif'],
+        'title': ['"Urbanist"', 'sans-serif'],
+        'body': ['"Urbanist"', 'sans-serif'],
+        'label': ['"Urbanist"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '46px', letterSpacing: '-0.025em', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.02em', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.015em', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', fontWeight: '400' }],
+        'body-md': ['13px', { lineHeight: '19px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.03em', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+        'mono-sm': ['11px', { lineHeight: '15px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '220ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500&amp;family=Urbanist:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+  <script>
+    (function () {
+      try {
+        if (localStorage.getItem('talmo-theme') === 'light') {
+          document.documentElement.classList.remove('dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body class="min-h-[1024px] bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body antialiased transition-colors duration-state-change ease-state-change" data-stitch-vh="min-h-[1024px]===min-h-screen">
+  <div class="min-h-[1024px] flex items-center justify-center p-4 md:p-gutter-xl" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Centered Modal Dialog -->
+    <section role="dialog" aria-modal="true" aria-labelledby="log-trade-title" data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="w-full max-w-[640px] rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-4 sm:p-gutter-lg md:p-gutter-xl flex flex-col gap-gutter-lg">
+      <!-- Modal Header -->
+      <header class="flex items-start justify-between gap-gutter-md">
+        <div class="flex flex-col gap-1">
+          <h1 id="log-trade-title" data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">Log Trade</h1>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Record a closed or active Bybit execution</p>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm">
+          <button id="theme-toggle" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Toggle light or dark theme" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high transition-colors">
+            <span class="material-symbols-outlined text-[18px] dark:hidden" aria-hidden="true">dark_mode</span>
+            <span class="material-symbols-outlined text-[18px] hidden dark:inline-block" aria-hidden="true">light_mode</span>
+          </button>
+
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Close modal" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high transition-colors">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Form Body -->
+      <form class="flex flex-col gap-gutter-md">
+        <!-- Row 1: Symbol & Side -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+          <label class="flex flex-col gap-1.5">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Symbol</span>
+            <input type="text" value="ETHUSDT" class="w-full rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3.5 py-2.5 font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary">
+          </label>
+
+          <div class="flex flex-col gap-1.5">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Side</span>
+            <div class="grid grid-cols-2 gap-2 p-1 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+              <button type="button" class="py-1.5 rounded-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors">
+                <span data-design-text-token="label-md" class="font-label text-label-md">Long</span>
+              </button>
+              <button type="button" class="py-1.5 rounded-sm bg-light-loss-surface dark:bg-dark-loss-surface text-light-on-loss-surface dark:text-dark-on-loss-surface">
+                <span data-design-text-token="label-md" class="font-label text-label-md">Short</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 2: Strategy & Timeframe -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+          <label class="flex flex-col gap-1.5">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Strategy / Setup</span>
+            <select class="w-full rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3.5 py-2.5 font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary">
+              <option selected>RSI BUY AND SELL</option>
+              <option>Random Trade Strategies</option>
+            </select>
+          </label>
+
+          <label class="flex flex-col gap-1.5">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Timeframe</span>
+            <select class="w-full rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3.5 py-2.5 font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary">
+              <option selected>1h</option>
+              <option>4h</option>
+              <option>Daily</option>
+            </select>
+          </label>
+        </div>
+
+        <!-- Row 3: Entry, Exit, Size, Leverage -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-gutter-sm">
+          <label class="flex flex-col gap-1.5">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Entry Price</span>
+            <input type="text" value="$1,486.24" class="w-full rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Exit / Mark</span>
+            <input type="text" value="$1,472.92" class="w-full rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Size</span>
+            <input type="text" value="40.35" class="w-full rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Leverage</span>
+            <input type="text" value="3x" class="w-full rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
+          </label>
+        </div>
+
+        <!-- Row 4: Stop Loss & Take Profit -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+          <label class="flex flex-col gap-1.5">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Stop Loss</span>
+            <input type="text" placeholder="Optional" class="w-full rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3.5 py-2.5 font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant dark:placeholder:text-dark-on-surface-variant">
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Take Profit</span>
+            <input type="text" value="$1,455.76" class="w-full rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3.5 py-2.5 font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
+          </label>
+        </div>
+
+        <!-- Calculated P&L Preview Strip -->
+        <div class="rounded-md bg-light-profit-surface dark:bg-dark-profit-surface border border-light-outline-variant dark:border-dark-outline-variant px-3.5 sm:px-4 py-3 flex flex-wrap items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-[18px] text-light-on-profit-surface dark:text-dark-on-profit-surface" aria-hidden="true">calculate</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-profit-surface dark:text-dark-on-profit-surface">Estimated Net P&amp;L</span>
+          </div>
+          <div class="flex items-center gap-3">
+            <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-profit-surface dark:text-dark-on-profit-surface tabular-nums">+$537.46</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm px-2.5 py-0.5 rounded-full bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface tabular-nums">+1.02R</span>
+          </div>
+        </div>
+
+        <!-- Notes -->
+        <label class="flex flex-col gap-1.5">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Execution Notes</span>
+          <textarea rows="2" class="w-full rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-3.5 py-2.5 font-body text-body-md text-light-on-surface dark:text-dark-on-surface">Clean rejection at 1h resistance with RSI above 85.</textarea>
+        </label>
+      </form>
+
+      <!-- Modal Footer -->
+      <footer class="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-gutter-sm pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
+        <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="w-full sm:w-auto inline-flex items-center justify-center px-5 py-2.5 rounded-full bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container transition-colors">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Cancel</span>
+        </button>
+
+        <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full sm:w-auto inline-flex items-center justify-center px-6 py-2.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:opacity-90 transition-opacity">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Save Trade Entry</span>
+        </button>
+      </footer>
+    </section>
+
+  </div>
+
+  <script>
+    (function () {
+      var btn = document.getElementById('theme-toggle');
+      if (!btn) return;
+      btn.addEventListener('click', function () {
+        var isDark = document.documentElement.classList.toggle('dark');
+        try {
+          localStorage.setItem('talmo-theme', isDark ? 'dark' : 'light');
+        } catch (e) {}
+      });
+    })();
+  </script>
+
+
+</body></html>

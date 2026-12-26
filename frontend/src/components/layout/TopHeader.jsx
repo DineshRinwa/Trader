@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import { motion, LayoutGroup } from 'framer-motion';
 import {
   TrendingUp,
   LayoutDashboard,
@@ -12,6 +13,9 @@ import {
   Moon,
   User,
   Power,
+  Lock,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
 import { useAuth } from '@/context/AuthContext';
@@ -36,11 +40,15 @@ export function TopHeader({
   lastSyncAt = null,
 }) {
   const { isDark, toggleTheme } = useTheme();
-  const { isAdmin, logout } = useAuth();
+  const { isAdmin, login, logout } = useAuth();
   const toast = useToast();
   const [bybitStatus, setBybitStatus] = useState({ connected: false, checking: true });
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [loginModalOpen, setLoginModalOpen] = useState(false);
+  const [ownerPassword, setOwnerPassword] = useState('');
+  const [showOwnerPassword, setShowOwnerPassword] = useState(false);
+  const [loggingIn, setLoggingIn] = useState(false);
   const [notchOpen, setNotchOpen] = useState(false);
   const notchTimerRef = useRef(null);
   const statusInFlightRef = useRef(false);
@@ -99,18 +107,7 @@ export function TopHeader({
       }
     }, 1000);
 
-    const rawEquity = bybitStatus.balance?.totalEquityUsdt ?? bybitStatus.balance?.totalEquity;
-  const fullEquityText = rawEquity != null ? formatUsdt(rawEquity) : 'Live';
-  const compactEquityText = (() => {
-    if (rawEquity == null) return 'Live';
-    const n = Number(rawEquity);
-    if (!Number.isFinite(n)) return 'Live';
-    if (Math.abs(n) >= 1000000) return `$${(n / 1000000).toFixed(2)}M`;
-    if (Math.abs(n) >= 1000) return `$${(n / 1000).toFixed(1)}k`;
-    return `$${n.toFixed(2)}`;
-  })();
-
-  return () => clearInterval(interval);
+    return () => clearInterval(interval);
   }, [fetchBybitStatus, lastSyncAt]);
 
   const rawEquity = bybitStatus.balance?.totalEquityUsdt ?? bybitStatus.balance?.totalEquity;
@@ -130,7 +127,7 @@ export function TopHeader({
         {/* Brand Mark */}
         <button
           type="button"
-          onClick={() => setActiveTab('dashboard')}
+          onClick={(e) => setActiveTab('dashboard', e.currentTarget.getBoundingClientRect())}
           className="flex items-center gap-2 sm:gap-2.5 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-full pr-1 sm:pr-2 shrink-0"
         >
           <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-primary text-primary-foreground flex items-center justify-center shrink-0">
@@ -147,6 +144,7 @@ export function TopHeader({
         </button>
 
         {/* Center Floating Pill Nav (Desktop & Small Laptop) */}
+        <LayoutGroup id="desktop-nav">
         <nav
           aria-label="Primary navigation"
           className="hidden lg:flex items-center gap-0.5 xl:gap-1 p-1 xl:p-1.5 rounded-full bg-card border border-border shadow-card shrink-0"
@@ -154,34 +152,38 @@ export function TopHeader({
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
-            const rawEquity = bybitStatus.balance?.totalEquityUsdt ?? bybitStatus.balance?.totalEquity;
-  const fullEquityText = rawEquity != null ? formatUsdt(rawEquity) : 'Live';
-  const compactEquityText = (() => {
-    if (rawEquity == null) return 'Live';
-    const n = Number(rawEquity);
-    if (!Number.isFinite(n)) return 'Live';
-    if (Math.abs(n) >= 1000000) return `$${(n / 1000000).toFixed(2)}M`;
-    if (Math.abs(n) >= 1000) return `$${(n / 1000).toFixed(1)}k`;
-    return `$${n.toFixed(2)}`;
-  })();
-
-  return (
+            return (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setActiveTab(item.id)}
+                onClick={(e) => setActiveTab(item.id, e.currentTarget.getBoundingClientRect())}
                 aria-current={isActive ? 'page' : undefined}
-                className={`inline-flex items-center gap-1.5 xl:gap-2 px-2.5 xl:px-4 py-2 rounded-full text-xs xl:text-[13px] font-semibold whitespace-nowrap transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${isActive
-                  ? 'bg-primary text-primary-foreground'
-                  : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                  }`}
+                className={`relative inline-flex items-center gap-1.5 xl:gap-2 px-2.5 xl:px-4 py-2 rounded-full text-xs xl:text-[13px] font-semibold whitespace-nowrap transition-colors duration-200 active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  isActive
+                    ? 'text-primary-foreground'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+                }`}
               >
-                <Icon className="w-4 h-4 xl:w-[18px] xl:h-[18px] shrink-0" aria-hidden="true" />
-                <span>{item.label}</span>
+                {isActive && (
+                  <motion.span
+                    layoutId="desktop-nav-pill"
+                    transition={{ type: 'spring', stiffness: 260, damping: 28, mass: 0.9 }}
+                    className="absolute inset-0 rounded-full bg-primary shadow-sm"
+                    aria-hidden="true"
+                  />
+                )}
+                <Icon
+                  className={`relative z-10 w-4 h-4 xl:w-[18px] xl:h-[18px] shrink-0 transition-transform duration-200 ${
+                    isActive ? 'scale-105' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+                <span className="relative z-10">{item.label}</span>
               </button>
             );
           })}
         </nav>
+        </LayoutGroup>
 
         {/* Right Utility Cluster */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -251,37 +253,53 @@ export function TopHeader({
             )}
           </button>
 
-          {/* Profile Button (Owner Only) */}
-          {isAdmin && (
+          {/* Profile & Session Controls */}
+          {isAdmin ? (
+            <>
+              <button
+                type="button"
+                onClick={(e) => setActiveTab('profile', e.currentTarget.getBoundingClientRect())}
+                aria-label="Profile & Integrations"
+                aria-current={activeTab === 'profile' ? 'page' : undefined}
+                title="Profile & Integrations"
+                className={`inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full border transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${activeTab === 'profile'
+                  ? 'bg-primary text-primary-foreground border-primary'
+                  : 'bg-card text-foreground border-border hover:bg-muted'
+                  }`}
+              >
+                <User className="w-4 h-4 sm:w-[18px] sm:h-[18px]" aria-hidden="true" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setLogoutModalOpen(true)}
+                aria-label="Lock owner session"
+                title="Switch to Read-Only Mode"
+                className="inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-card text-foreground border border-border hover:bg-muted transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Power className="w-4 h-4 sm:w-[18px] sm:h-[18px]" aria-hidden="true" />
+              </button>
+            </>
+          ) : (
             <button
               type="button"
-              onClick={() => setActiveTab('profile')}
-              aria-label="Profile & Integrations"
-              aria-current={activeTab === 'profile' ? 'page' : undefined}
-              title="Profile & Integrations"
-              className={`inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full border transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${activeTab === 'profile'
-                ? 'bg-primary text-primary-foreground border-primary'
-                : 'bg-card text-foreground border-border hover:bg-muted'
-                }`}
+              onClick={() => {
+                setOwnerPassword('');
+                setShowOwnerPassword(false);
+                setLoginModalOpen(true);
+              }}
+              aria-label="Owner Login"
+              title="Owner Login (Edit Mode)"
+              className="inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-card text-foreground border border-border hover:bg-muted transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <User className="w-4 h-4 sm:w-[18px] sm:h-[18px]" aria-hidden="true" />
+              <Lock className="w-4 h-4 sm:w-[18px] sm:h-[18px]" aria-hidden="true" />
             </button>
           )}
-
-          {/* Lock / Logout Button */}
-          <button
-            type="button"
-            onClick={() => setLogoutModalOpen(true)}
-            aria-label="Lock session"
-            title="Lock / Sign Out"
-            className="inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-card text-foreground border border-border hover:bg-muted transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Power className="w-4 h-4 sm:w-[18px] sm:h-[18px]" aria-hidden="true" />
-          </button>
         </div>
       </header>
 
       {/* Mobile Floating Bottom Pill Nav */}
+      <LayoutGroup id="mobile-nav">
       <nav
         aria-label="Mobile navigation"
         className="lg:hidden fixed bottom-3 left-3 right-3 z-40 flex items-center justify-between gap-0.5 p-1.5 rounded-full bg-card/95 backdrop-blur border border-border shadow-popover"
@@ -289,43 +307,46 @@ export function TopHeader({
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
-          const rawEquity = bybitStatus.balance?.totalEquityUsdt ?? bybitStatus.balance?.totalEquity;
-  const fullEquityText = rawEquity != null ? formatUsdt(rawEquity) : 'Live';
-  const compactEquityText = (() => {
-    if (rawEquity == null) return 'Live';
-    const n = Number(rawEquity);
-    if (!Number.isFinite(n)) return 'Live';
-    if (Math.abs(n) >= 1000000) return `$${(n / 1000000).toFixed(2)}M`;
-    if (Math.abs(n) >= 1000) return `$${(n / 1000).toFixed(1)}k`;
-    return `$${n.toFixed(2)}`;
-  })();
-
-  return (
+          return (
             <button
               key={item.id}
               type="button"
-              onClick={() => setActiveTab(item.id)}
+              onClick={(e) => setActiveTab(item.id, e.currentTarget.getBoundingClientRect())}
               aria-current={isActive ? 'page' : undefined}
-              className={`flex-1 flex flex-col items-center justify-center gap-0.5 px-1.5 py-1.5 rounded-full text-[10px] font-semibold transition-colors cursor-pointer min-w-0 ${
-                isActive ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
+              className={`relative flex-1 flex flex-col items-center justify-center gap-0.5 px-1.5 py-1.5 rounded-full text-[10px] font-semibold transition-colors duration-200 active:scale-95 cursor-pointer min-w-0 ${
+                isActive ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="truncate max-w-full">{item.mobileLabel || item.label}</span>
+              {isActive && (
+                <motion.span
+                  layoutId="mobile-nav-pill"
+                  transition={{ type: 'spring', stiffness: 260, damping: 28, mass: 0.9 }}
+                  className="absolute inset-0 rounded-full bg-primary shadow-sm"
+                  aria-hidden="true"
+                />
+              )}
+              <Icon
+                className={`relative z-10 w-4 h-4 shrink-0 transition-transform duration-200 ${
+                  isActive ? 'scale-105' : ''
+                }`}
+                aria-hidden="true"
+              />
+              <span className="relative z-10 truncate max-w-full">{item.mobileLabel || item.label}</span>
             </button>
           );
         })}
       </nav>
+      </LayoutGroup>
 
       <Modal
         isOpen={logoutModalOpen}
         onClose={() => !loggingOut && setLogoutModalOpen(false)}
-        title="Confirm Sign Out"
+        title="Switch to Read-Only Mode"
         maxWidth="max-w-sm"
       >
         <div className="space-y-4 font-sans">
           <p className="text-sm text-muted-foreground leading-relaxed">
-            Are you sure you want to sign out of Nag Funds Trading Journal?
+            Lock owner editing and return to public Proof-of-Work read-only mode?
           </p>
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
             <Button
@@ -347,17 +368,94 @@ export function TopHeader({
                 setLoggingOut(true);
                 try {
                   await logout();
-                  toast.info('Session locked.');
+                  toast.info('Switched to read-only Proof-of-Work mode.');
                 } finally {
                   setLoggingOut(false);
                   setLogoutModalOpen(false);
                 }
               }}
             >
-              Sign Out
+              Lock Session
             </Button>
           </div>
         </div>
+      </Modal>
+
+      <Modal
+        isOpen={loginModalOpen}
+        onClose={() => !loggingIn && setLoginModalOpen(false)}
+        title="Owner Login"
+        maxWidth="max-w-md"
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!ownerPassword.trim()) {
+              toast.warning('Please enter your owner password.');
+              return;
+            }
+            setLoggingIn(true);
+            try {
+              const data = await login(ownerPassword);
+              setOwnerPassword('');
+              setLoginModalOpen(false);
+              if (data.role === 'admin') {
+                toast.success('Welcome back, Dinesh — edit mode unlocked.');
+              } else {
+                toast.info('Signed in with read-only access.');
+              }
+            } catch (err) {
+              toast.error(err.message || 'Invalid password. Please try again.');
+            } finally {
+              setLoggingIn(false);
+            }
+          }}
+          className="space-y-4 font-sans px-0.5"
+        >
+          <p className="text-xs sm:text-[13px] text-muted-foreground leading-relaxed">
+            Public visitors can view everything in read-only mode. Enter your owner password to unlock create, edit, and delete actions.
+          </p>
+          <div className="space-y-1.5">
+            <label htmlFor="owner-unlock-password" className="block text-xs font-semibold text-foreground">
+              Owner Password
+            </label>
+            <div className="relative flex items-center">
+              <input
+                id="owner-unlock-password"
+                type={showOwnerPassword ? 'text' : 'password'}
+                value={ownerPassword}
+                onChange={(e) => setOwnerPassword(e.target.value)}
+                placeholder="Enter owner password..."
+                autoFocus
+                autoComplete="current-password"
+                className="w-full h-11 pl-3.5 pr-11 rounded-xl border border-border bg-surface-low text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors"
+              />
+              <button
+                type="button"
+                onClick={() => setShowOwnerPassword((prev) => !prev)}
+                className="absolute right-2.5 w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                aria-label={showOwnerPassword ? 'Hide password' : 'Show password'}
+              >
+                {showOwnerPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2 pt-3 border-t border-border">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={loggingIn}
+              onClick={() => setLoginModalOpen(false)}
+              className="w-full sm:w-auto"
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" size="sm" icon={Lock} isLoading={loggingIn} className="w-full sm:w-auto">
+              {loggingIn ? 'Unlocking...' : 'Unlock'}
+            </Button>
+          </div>
+        </form>
       </Modal>
     </>
   );

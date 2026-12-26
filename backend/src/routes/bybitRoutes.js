@@ -1,14 +1,14 @@
 import { Router } from 'express';
 import { bybitController } from '../controllers/bybitController.js';
-import { requireAuth, requireAdmin } from '../middlewares/authMiddleware.js';
+import { requireAdmin } from '../middlewares/authMiddleware.js';
 
 const router = Router();
 
 // Connection status & wallet balance
-router.get('/status', requireAuth, bybitController.getStatus);
+router.get('/status', bybitController.getStatus);
 
 // Live open positions & open limit orders
-router.get('/live', requireAuth, bybitController.getLiveOrdersAndPositions);
+router.get('/live', bybitController.getLiveOrdersAndPositions);
 
 // Connect / Authenticate API credentials (Owner only)
 router.post('/connect', requireAdmin, bybitController.connect);
@@ -17,14 +17,14 @@ router.post('/connect', requireAdmin, bybitController.connect);
 router.post('/disconnect', requireAdmin, bybitController.disconnect);
 
 // Fetch trades closed on a specific date (YYYY-MM-DD)
-router.get('/trades/:date', requireAuth, bybitController.getTradesForDate);
+router.get('/trades/:date', bybitController.getTradesForDate);
 
 // Sync trades across a custom range (Owner only)
 router.post('/sync', requireAdmin, bybitController.syncTrades);
 
 // Permanent Archive & Long-Term Storage Endpoints (prevents 6-month Bybit deletion)
 router.post('/archive/sync', requireAdmin, bybitController.syncArchive);
-router.get('/archive/all', requireAuth, bybitController.getAllArchived);
+router.get('/archive/all', bybitController.getAllArchived);
 router.post('/archive/backup-drive', requireAdmin, bybitController.backupToDrive);
 router.post('/archive/import-csv', requireAdmin, bybitController.importCsv);
 

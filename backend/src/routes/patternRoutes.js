@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { patternController } from '../controllers/patternController.js';
 import { validate } from '../middlewares/validate.js';
-import { requireAuth, requireAdmin } from '../middlewares/authMiddleware.js';
+import { requireAdmin } from '../middlewares/authMiddleware.js';
 import { z } from 'zod';
 
 const router = Router();
@@ -22,8 +22,8 @@ const patternSchema = z.object({
   notes: z.string().optional(),
 });
 
-router.get('/', requireAuth, patternController.getAll);
-router.get('/:id', requireAuth, patternController.getById);
+router.get('/', patternController.getAll);
+router.get('/:id', patternController.getById);
 router.post('/', requireAdmin, validate(patternSchema), patternController.create);
 router.put('/:id', requireAdmin, validate(patternSchema.partial()), patternController.update);
 router.patch('/:id/archive', requireAdmin, patternController.archive);

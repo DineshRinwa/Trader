@@ -13,19 +13,19 @@ export function AuthProvider({ children }) {
   const checkSession = useCallback(async () => {
     try {
       const data = await authService.getSession();
-      if (data?.authenticated && data?.role) {
-        setRole(data.role);
-        setLabel(data.label || (data.role === 'admin' ? 'Dinesh' : 'Viewer'));
+      if (data?.authenticated && data?.role === 'admin') {
+        setRole('admin');
+        setLabel(data.label || 'Dinesh');
         setStatus('authenticated');
       } else {
-        setRole(null);
-        setLabel(null);
-        setStatus('unauthenticated');
+        setRole('viewer');
+        setLabel(data?.label || 'Public Proof of Work');
+        setStatus('authenticated');
       }
     } catch {
-      setRole(null);
-      setLabel(null);
-      setStatus('unauthenticated');
+      setRole('viewer');
+      setLabel('Public Proof of Work');
+      setStatus('authenticated');
     }
   }, []);
 
@@ -33,9 +33,9 @@ export function AuthProvider({ children }) {
     checkSession();
 
     const handleUnauthorized = () => {
-      setRole(null);
-      setLabel(null);
-      setStatus('unauthenticated');
+      setRole('viewer');
+      setLabel('Public Proof of Work');
+      setStatus('authenticated');
     };
     window.addEventListener('nag:unauthorized', handleUnauthorized);
 
@@ -70,9 +70,9 @@ export function AuthProvider({ children }) {
     } catch {
       // Clear local state even if network fails
     }
-    setRole(null);
-    setLabel(null);
-    setStatus('unauthenticated');
+    setRole('viewer');
+    setLabel('Public Proof of Work');
+    setStatus('authenticated');
     channelRef.current?.postMessage({ type: 'logout' });
   }, []);
 
@@ -83,7 +83,6 @@ export function AuthProvider({ children }) {
         role,
         label,
         isAdmin: role === 'admin',
-        isViewer: role === 'viewer',
         login,
         logout,
         checkSession,

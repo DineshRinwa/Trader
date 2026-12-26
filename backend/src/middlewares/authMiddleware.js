@@ -1,4 +1,4 @@
-import { accessPassService, verifySessionToken } from '../services/accessPassService.js';
+import { verifySessionToken } from '../utils/sessionToken.js';
 
 export const SESSION_COOKIE_NAME = 'nag_session';
 
@@ -36,33 +36,11 @@ export async function resolveSession(req) {
   if (!payload) return null;
 
   if (payload.role === 'admin') {
-    req.auth = { role: 'admin', passId: null, label: payload.label || 'Dinesh' };
-    return req.auth;
-  }
-
-  if (payload.role === 'viewer') {
-    const active = await accessPassService.isViewerPassActive(payload.passId);
-    if (!active) return null;
-    req.auth = { role: 'viewer', passId: payload.passId, label: payload.label || 'Viewer' };
+    req.auth = { role: 'admin', label: payload.label || 'Dinesh' };
     return req.auth;
   }
 
   return null;
-}
-
-export async function requireAuth(req, res, next) {
-  try {
-    const auth = await resolveSession(req);
-    if (!auth) {
-      return res.status(401).json({
-        success: false,
-        error: { code: 'UNAUTHORIZED', message: 'Authentication required' },
-      });
-    }
-    return next();
-  } catch (err) {
-    return next(err);
-  }
 }
 
 export async function requireAdmin(req, res, next) {

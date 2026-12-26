@@ -63,7 +63,7 @@ export function Modal({ isOpen, onClose, title, children, maxWidth = 'max-w-lg',
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
-        <div className="pt-3 sm:pt-4 px-0 sm:px-1 flex-1 min-h-0 flex flex-col overflow-y-auto no-scrollbar">
+        <div className="pt-3 sm:pt-4 px-1 flex-1 min-h-0 flex flex-col overflow-y-auto no-scrollbar">
           {children}
         </div>
       </div>

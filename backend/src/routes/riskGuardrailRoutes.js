@@ -1,10 +1,10 @@
 import { Router } from 'express';
-import { requireAuth, requireAdmin } from '../middlewares/authMiddleware.js';
+import { requireAdmin } from '../middlewares/authMiddleware.js';
 import { riskGuardrailsService } from '../services/riskGuardrailsService.js';
 
 const router = Router();
 
-router.get('/', requireAuth, async (_req, res, next) => {
+router.get('/', async (_req, res, next) => {
   try {
     const data = await riskGuardrailsService.get();
     res.json({ success: true, data });

@@ -39,19 +39,4 @@ export const authService = {
     requestJson('/auth/logout', {
       method: 'POST',
     }),
-  listAccessPasses: () => requestJson('/access-passes', { method: 'GET' }),
-  createAccessPass: (payload) =>
-    requestJson('/access-passes', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
-  updateAccessPass: (id, payload) =>
-    requestJson(`/access-passes/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(payload),
-    }),
-  deleteAccessPass: (id) =>
-    requestJson(`/access-passes/${id}`, {
-      method: 'DELETE',
-    }),
 };

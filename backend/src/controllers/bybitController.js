@@ -1,6 +1,7 @@
 import { bybitService } from '../services/bybitService.js';
 import { bybitAutoSync } from '../services/bybitAutoSync.js';
 import { enrichTradesWithRMultiple } from '../utils/decimalMath.js';
+import { resolveSession } from '../middlewares/authMiddleware.js';
 import {
   loadBybitConfig,
   saveBybitConfig,
@@ -27,11 +28,16 @@ export const bybitController = {
         });
       }
 
-      // Mask API key for UI display (e.g. "a1b2***c3d4")
+      const auth = await resolveSession(req);
+      const isAdmin = auth?.role === 'admin';
+
+      // Mask API key only for authenticated Owner
       const maskedKey =
-        config.apiKey.length > 8
-          ? `${config.apiKey.slice(0, 4)}***${config.apiKey.slice(-4)}`
-          : '****';
+        isAdmin && config.apiKey
+          ? config.apiKey.length > 8
+            ? `${config.apiKey.slice(0, 4)}***${config.apiKey.slice(-4)}`
+            : '****'
+          : null;
 
       // Query live wallet balance to verify active connectivity
       let liveBalance = null;

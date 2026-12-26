@@ -35,9 +35,9 @@ export function ServerFailureView({ error, onRetry, onEnableOffline, isRetrying 
         {/* Informative Explanation */}
         <div className="space-y-2 text-sm text-muted-foreground leading-relaxed">
           <p>
-            The application could not establish a connection to the PostgreSQL backend server at{' '}
+            The application could not establish a connection to the backend API at{' '}
             <code className="px-1.5 py-0.5 rounded bg-muted font-mono text-foreground text-xs">
-              http://localhost:5000/api/v1
+              {typeof window !== 'undefined' ? `${window.location.origin}/api/v1` : '/api/v1'}
             </code>
             .
           </p>

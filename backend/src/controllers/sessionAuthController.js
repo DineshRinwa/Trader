@@ -1,5 +1,5 @@
 import { ENV } from '../config/env.js';
-import { accessPassService, signSessionToken } from '../services/accessPassService.js';
+import { safeEqualText, signSessionToken } from '../utils/sessionToken.js';
 import {
   SESSION_COOKIE_NAME,
   resolveSession,
@@ -7,15 +7,16 @@ import {
   clearLoginFailures,
 } from '../middlewares/authMiddleware.js';
 
-const ADMIN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-const VIEWER_TTL_MS = 24 * 60 * 60 * 1000;
+const ADMIN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
-function getCookieOptions(maxAge) {
-  const isProd = ENV.NODE_ENV === 'production';
+function getCookieOptions(req, maxAge) {
+  const isHttps = Boolean(
+    req?.secure || req?.headers?.['x-forwarded-proto']?.split(',')[0]?.trim() === 'https'
+  );
   return {
     httpOnly: true,
-    secure: isProd,
-    sameSite: isProd ? 'none' : 'lax',
+    secure: isHttps,
+    sameSite: isHttps ? 'none' : 'lax',
     path: '/',
     ...(maxAge !== undefined ? { maxAge } : {}),
   };
@@ -42,8 +43,8 @@ export const sessionAuthController = {
         });
       }
 
-      const authResult = await accessPassService.authenticatePassword(password);
-      if (!authResult) {
+      const isOwner = safeEqualText(password, ENV.OWNER_PASSWORD);
+      if (!isOwner) {
         recordLoginFailure(req);
         return res.status(401).json({
           success: false,
@@ -52,21 +53,19 @@ export const sessionAuthController = {
       }
 
       clearLoginFailures(req);
-      const ttlMs = authResult.role === 'admin' ? ADMIN_TTL_MS : VIEWER_TTL_MS;
       const token = signSessionToken({
-        role: authResult.role,
-        passId: authResult.passId,
-        label: authResult.label,
-        ttlMs,
+        role: 'admin',
+        label: 'Dinesh',
+        ttlMs: ADMIN_TTL_MS,
       });
 
-      res.cookie(SESSION_COOKIE_NAME, token, getCookieOptions(ttlMs));
+      res.cookie(SESSION_COOKIE_NAME, token, getCookieOptions(req, ADMIN_TTL_MS));
       return res.json({
         success: true,
         data: {
           authenticated: true,
-          role: authResult.role,
-          label: authResult.label,
+          role: 'admin',
+          label: 'Dinesh',
         },
       });
     } catch (err) {
@@ -77,12 +76,20 @@ export const sessionAuthController = {
   async getSession(req, res, next) {
     try {
       const auth = await resolveSession(req);
+      if (auth?.role === 'admin') {
+        const refreshed = signSessionToken({
+          role: 'admin',
+          label: auth.label,
+          ttlMs: ADMIN_TTL_MS,
+        });
+        res.cookie(SESSION_COOKIE_NAME, refreshed, getCookieOptions(req, ADMIN_TTL_MS));
+      }
       return res.json({
         success: true,
         data: {
           authenticated: Boolean(auth),
-          role: auth?.role || null,
-          label: auth?.label || null,
+          role: auth?.role || 'viewer',
+          label: auth?.label || 'Public Proof of Work',
         },
       });
     } catch (err) {
@@ -90,51 +97,11 @@ export const sessionAuthController = {
     }
   },
 
-  async logout(_req, res) {
-    res.clearCookie(SESSION_COOKIE_NAME, getCookieOptions());
+  async logout(req, res) {
+    res.clearCookie(SESSION_COOKIE_NAME, getCookieOptions(req));
     return res.json({
       success: true,
       message: 'Logged out successfully',
     });
-  },
-
-  async listAccessPasses(_req, res, next) {
-    try {
-      const passes = await accessPassService.list();
-      return res.json({ success: true, data: passes });
-    } catch (err) {
-      return next(err);
-    }
-  },
-
-  async createAccessPass(req, res, next) {
-    try {
-      const { label, passcode, expiresAt } = req.body || {};
-      const created = await accessPassService.create({ label, passcode, expiresAt });
-      return res.status(201).json({ success: true, data: created });
-    } catch (err) {
-      return next(err);
-    }
-  },
-
-  async updateAccessPass(req, res, next) {
-    try {
-      const { id } = req.params;
-      const { label, passcode, isActive, expiresAt } = req.body || {};
-      const updated = await accessPassService.update(id, { label, passcode, isActive, expiresAt });
-      return res.json({ success: true, data: updated });
-    } catch (err) {
-      return next(err);
-    }
-  },
-
-  async deleteAccessPass(req, res, next) {
-    try {
-      const { id } = req.params;
-      await accessPassService.remove(id);
-      return res.json({ success: true, message: 'Access passcode deleted' });
-    } catch (err) {
-      return next(err);
-    }
   },
 };

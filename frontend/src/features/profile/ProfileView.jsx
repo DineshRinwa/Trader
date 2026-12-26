@@ -10,7 +10,6 @@ import { driveService } from '@/services/driveService';
 import { bybitService } from '@/services/bybitService';
 import { formatUsdt } from '@/utils/formatters';
 import { useToast } from '@/context/ToastContext';
-import { AccessPassCard } from './AccessPassCard';
 
 export function ProfileView({
   driveStatus: initialDriveStatus,
@@ -384,8 +383,6 @@ export function ProfileView({
         </Card>
       </div>
       )}
-
-      <AccessPassCard />
 
       {bybitModalOpen && (
         <Modal

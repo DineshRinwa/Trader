@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { tradeController } from '../controllers/tradeController.js';
 import { validate } from '../middlewares/validate.js';
-import { requireAuth, requireAdmin } from '../middlewares/authMiddleware.js';
+import { requireAdmin } from '../middlewares/authMiddleware.js';
 import { z } from 'zod';
 
 const router = Router();
@@ -21,7 +21,7 @@ const tradeSchema = z.object({
   notes: z.string().optional().nullable(),
 });
 
-router.get('/', requireAuth, tradeController.getAll);
+router.get('/', tradeController.getAll);
 router.post('/', requireAdmin, validate(tradeSchema), tradeController.create);
 router.put('/:id', requireAdmin, validate(tradeSchema.partial()), tradeController.update);
 router.delete('/:id', requireAdmin, tradeController.delete);

@@ -1,0 +1,727 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Profile &lt;title&gt;Profile &amp; Integrations — Nag Funds</title></head><body class="min-h-[1024px] bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body antialiased transition-colors duration-state-change ease-state-change" data-stitch-vh="min-h-[1024px]===min-h-screen">amp; Integrations (Dark Mode) — Nag Funds
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'profit': '#10B981',
+        'profit-deep': '#047857',
+        'loss': '#EF4444',
+        'loss-deep': '#B91C1C',
+        'warning': '#D97706',
+        'light-primary': '#0A0A0A',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#18181B',
+        'light-on-primary-container': '#A1A1AA',
+        'light-secondary': '#52524E',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E5E5E2',
+        'light-on-secondary-container': '#1C1C1A',
+        'light-background': '#E5E5E2',
+        'light-on-background': '#0A0A0A',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#0A0A0A',
+        'light-surface-container-low': '#F7F7F5',
+        'light-surface-container': '#F2F2EE',
+        'light-surface-container-high': '#E8E8E4',
+        'light-on-surface-variant': '#5C5C58',
+        'light-outline': '#71716C',
+        'light-outline-variant': '#D6D6D0',
+        'light-profit-surface': '#ECFDF5',
+        'light-on-profit-surface': '#065F46',
+        'light-loss-surface': '#FEF2F2',
+        'light-on-loss-surface': '#991B1B',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'dark-primary': '#F4F4F5',
+        'dark-on-primary': '#0A0A0A',
+        'dark-primary-container': '#27272A',
+        'dark-on-primary-container': '#E4E4E7',
+        'dark-secondary': '#A1A1AA',
+        'dark-on-secondary': '#18181B',
+        'dark-secondary-container': '#27272A',
+        'dark-on-secondary-container': '#D4D4D8',
+        'dark-background': '#0E0E10',
+        'dark-on-background': '#F4F4F5',
+        'dark-surface': '#18181B',
+        'dark-on-surface': '#F4F4F5',
+        'dark-surface-container-low': '#141416',
+        'dark-surface-container': '#222226',
+        'dark-surface-container-high': '#2C2C31',
+        'dark-on-surface-variant': '#A1A1AA',
+        'dark-outline': '#71717A',
+        'dark-outline-variant': '#27272A',
+        'dark-profit-surface': '#064E3B',
+        'dark-on-profit-surface': '#A7F3D0',
+        'dark-loss-surface': '#450A0A',
+        'dark-on-loss-surface': '#FECACA',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Urbanist"', 'sans-serif'],
+        'headline': ['"Urbanist"', 'sans-serif'],
+        'title': ['"Urbanist"', 'sans-serif'],
+        'body': ['"Urbanist"', 'sans-serif'],
+        'label': ['"Urbanist"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '46px', letterSpacing: '-0.025em', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.02em', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.015em', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', fontWeight: '400' }],
+        'body-md': ['13px', { lineHeight: '19px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.03em', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+        'mono-sm': ['11px', { lineHeight: '15px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '220ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500&amp;family=Urbanist:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+  <script>
+    (function () {
+      try {
+        if (localStorage.getItem('talmo-theme') === 'dark') {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
+
+
+  <div class="min-h-[1024px] max-w-[1360px] mx-auto px-4 md:px-page-margin pt-gutter-lg pb-24 lg:pb-gutter-lg flex flex-col gap-gutter-lg" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Floating Pill Top Navigation Bar -->
+    <header class="flex items-center justify-between gap-2 xl:gap-gutter-md">
+      <!-- Brand Mark -->
+      <div class="flex items-center gap-gutter-sm shrink-0">
+        <div class="w-10 h-10 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">trending_up</span>
+        </div>
+        <div class="flex flex-col">
+          <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-background dark:text-dark-on-background leading-tight whitespace-nowrap">Nag Funds</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">Bybit Journal</span>
+        </div>
+      </div>
+
+      <!-- Center Floating Pill Nav -->
+      <nav aria-label="Primary navigation" class="hidden lg:flex items-center gap-0.5 p-1.5 rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shrink-0">
+        <a href="#dashboard" class="inline-flex items-center gap-1.5 px-3 xl:px-3.5 py-2 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change whitespace-nowrap">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Dashboard</span>
+        </a>
+        <a href="#analytics" class="inline-flex items-center gap-1.5 px-3 xl:px-3.5 py-2 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change whitespace-nowrap">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">bar_chart</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Analytics</span>
+        </a>
+        <a href="#calendar" class="inline-flex items-center gap-1.5 px-3 xl:px-3.5 py-2 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change whitespace-nowrap">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">calendar_today</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Calendar</span>
+        </a>
+        <a href="#journal" class="inline-flex items-center gap-1.5 px-3 xl:px-3.5 py-2 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change whitespace-nowrap">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">menu_book</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Journal</span>
+        </a>
+        <a href="#notes" class="inline-flex items-center gap-1.5 px-3 xl:px-3.5 py-2 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change whitespace-nowrap">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">description</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Notes &amp; Macro</span>
+        </a>
+        <a href="#setups" class="inline-flex items-center gap-1.5 px-3 xl:px-3.5 py-2 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change whitespace-nowrap">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">layers</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Setups &amp; Risk</span>
+        </a>
+      </nav>
+
+      <!-- Right Utility Cluster -->
+      <div class="flex items-center gap-2 shrink-0">
+        <!-- Bybit Live Balance Icon -->
+        <button id="bybit-live-btn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Show live Bybit balance" aria-expanded="false" class="relative inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change shrink-0">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">account_balance_wallet</span>
+          <span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-profit ring-2 ring-light-surface dark:ring-dark-surface" aria-hidden="true"></span>
+        </button>
+
+        <!-- Theme Toggle -->
+        <button id="theme-toggle" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Toggle light or dark theme" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change shrink-0">
+          <span id="theme-icon-dark" class="material-symbols-outlined text-[18px] dark:hidden" aria-hidden="true">dark_mode</span>
+          <span id="theme-icon-light" class="material-symbols-outlined text-[18px] hidden dark:inline-block" aria-hidden="true">light_mode</span>
+        </button>
+
+        <!-- Account Profile (Active) -->
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Account profile" aria-current="page" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary transition-colors duration-state-change ease-state-change shrink-0">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person</span>
+        </button>
+
+        <!-- Logout -->
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Sign out" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change shrink-0">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">power_settings_new</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Apple Dynamic Island / Notch Live Balance Popover -->
+    <div id="bybit-notch" role="status" aria-live="polite" aria-hidden="true" class="fixed top-3 left-1/2 -translate-x-1/2 z-50 opacity-0 scale-75 -translate-y-4 pointer-events-none transition-all duration-300 ease-out">
+      <button id="bybit-notch-close" type="button" class="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-light-primary-container dark:bg-dark-surface-container-high text-light-on-primary dark:text-dark-on-surface border border-dark-outline-variant shadow-xl whitespace-nowrap">
+        <span class="w-2 h-2 rounded-full bg-profit animate-pulse shrink-0" aria-hidden="true"></span>
+        <span class="font-label text-label-md text-light-on-primary-container dark:text-dark-on-surface-variant">Bybit Live</span>
+        <span class="font-mono text-mono-md font-semibold text-light-on-primary dark:text-dark-on-surface tabular-nums">208,091.68 USDT</span>
+      </button>
+    </div>
+
+    <!-- Main Content -->
+    <main class="flex flex-col gap-gutter-lg">
+
+      <!-- Page Header -->
+      <section class="flex flex-col gap-1">
+        <h1 data-design-text-token="headline-lg" class="font-headline text-headline-md sm:text-headline-lg text-light-on-background dark:text-dark-on-background">Profile &amp; Integrations</h1>
+        <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">Manage your Google Drive chart storage connection and account status.</p>
+      </section>
+
+      <!-- Top 2-Column Integrations Grid -->
+      <section class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg items-stretch">
+
+        <!-- Card 1: Google Drive Storage -->
+        <article class="rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-4 sm:p-gutter-lg shadow-sm flex flex-col gap-gutter-md h-full">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-start gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">storage</span>
+              </div>
+              <div class="flex flex-col gap-0.5 min-w-0">
+                <h2 data-design-text-token="title-lg" class="font-title text-title-lg truncate text-light-on-surface dark:text-dark-on-surface">Google Drive Storage</h2>
+                <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">Stores Trade Journal, Day Notes, and Macro chart screenshots privately.</p>
+              </div>
+            </div>
+            <span class="px-2.5 py-1 rounded-full bg-light-profit-surface dark:bg-dark-profit-surface font-label text-label-sm text-light-on-profit-surface dark:text-dark-on-profit-surface whitespace-nowrap shrink-0">Connected</span>
+          </div>
+
+          <!-- Status Key-Value Box -->
+          <div class="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant px-3.5 py-3 divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 pb-2.5">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">Sync Status</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface sm:text-right">Active — ready to upload &amp; stream charts</span>
+            </div>
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 pt-2.5">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">Root Folder ID</span>
+              <span class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface truncate tabular-nums">1qUmJVfFa-dBkTwW2pqohFynRV_iw...</span>
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="mt-auto grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+            <button type="button" id="drive-backup-btn" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="col-span-2 sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container transition-colors duration-state-change whitespace-nowrap">
+              <span class="material-symbols-outlined text-[17px] shrink-0" aria-hidden="true">cloud_upload</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Backup to Google Drive</span>
+            </button>
+            <button type="button" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2.5 rounded-full bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container transition-colors duration-state-change whitespace-nowrap">
+              <span class="material-symbols-outlined text-[17px] shrink-0" aria-hidden="true">link</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg truncate">Reconnect Drive</span>
+            </button>
+            <button type="button" class="inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2.5 rounded-full bg-loss-deep dark:bg-loss text-light-on-primary dark:text-dark-on-primary hover:opacity-90 transition-opacity duration-state-change whitespace-nowrap">
+              <span class="material-symbols-outlined text-[17px] shrink-0" aria-hidden="true">link_off</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Disconnect</span>
+            </button>
+          </div>
+        </article>
+
+        <!-- Card 2: Trading Account Overview -->
+        <article class="rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-4 sm:p-gutter-lg shadow-sm flex flex-col gap-gutter-md h-full">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-start gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">verified_user</span>
+              </div>
+              <div class="flex flex-col gap-0.5 min-w-0">
+                <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">Trading Account Overview</h2>
+                <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">Bybit API status and local journal workspace summary.</p>
+              </div>
+            </div>
+            <span class="px-2.5 py-1 rounded-full bg-light-profit-surface dark:bg-dark-profit-surface font-label text-label-sm text-light-on-profit-surface dark:text-dark-on-profit-surface whitespace-nowrap shrink-0">Bybit Connected</span>
+          </div>
+
+          <!-- 3 Summary Tiles: Equity full-width on mobile so USDT never wraps, wider Equity track on sm+ -->
+          <div class="grid grid-cols-2 sm:grid-cols-[1.5fr_1fr_1fr] gap-2.5 sm:gap-gutter-sm">
+            <div class="col-span-2 sm:col-span-1 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-3.5 flex flex-col gap-1 min-w-0">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Equity</span>
+              <span data-design-text-token="title-lg" class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface tabular-nums whitespace-nowrap">208,089.37 USDT</span>
+            </div>
+            <div class="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-3.5 flex flex-col gap-1 min-w-0">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Logged Trades</span>
+              <span data-design-text-token="title-lg" class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">58</span>
+            </div>
+            <div class="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-3.5 flex flex-col gap-1 min-w-0">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Strategies</span>
+              <span data-design-text-token="title-lg" class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">3</span>
+            </div>
+          </div>
+
+          <!-- Active Key & Account Actions -->
+          <div class="mt-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+            <div class="inline-flex items-center gap-1.5 font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant min-w-0">
+              <span class="material-symbols-outlined text-[16px] shrink-0" aria-hidden="true">key</span>
+              <span class="truncate">Active Key: yCcJ***dsHr</span>
+            </div>
+            <div class="grid grid-cols-2 sm:flex items-center gap-2 min-w-0 shrink-0">
+              <button type="button" id="open-api-key-btn" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-full bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container transition-colors duration-state-change whitespace-nowrap">
+                <span class="material-symbols-outlined text-[16px] shrink-0" aria-hidden="true">key</span>
+                <span data-design-text-token="label-lg" class="font-label text-label-lg">Update API Key</span>
+              </button>
+              <button type="button" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-full bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container transition-colors duration-state-change whitespace-nowrap">
+                <span class="material-symbols-outlined text-[16px] shrink-0" aria-hidden="true">description</span>
+                <span data-design-text-token="label-lg" class="font-label text-label-lg">Import CSV</span>
+              </button>
+            </div>
+          </div>
+        </article>
+
+      </section>
+
+      <!-- Bottom Full-Width Card: Viewer Access Passcodes (Proof of Work) -->
+      <section class="rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-4 sm:p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex items-start gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">key</span>
+            </div>
+            <div class="flex flex-col gap-0.5 min-w-0">
+              <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">Viewer Access Passcodes (Proof of Work)</h2>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">Share a read-only passcode so others can view your trading performance without editing anything or seeing your Profile.</p>
+            </div>
+          </div>
+          <span id="active-passcodes-badge" class="px-2.5 py-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap shrink-0">1 Active</span>
+        </div>
+
+        <!-- Create Passcode Form -->
+        <form id="create-passcode-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_190px_auto] gap-3 items-end">
+          <label class="flex flex-col gap-1.5 min-w-0">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Viewer Label</span>
+            <input id="viewer-label-input" type="text" placeholder="e.g. Recruiter / Mentor" class="w-full h-11 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant font-body text-body-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant dark:placeholder:text-dark-on-surface-variant px-4">
+          </label>
+
+          <div class="flex flex-col gap-1.5 min-w-0">
+            <label for="viewer-passcode-input" data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Passcode (min 4 chars)</label>
+            <div class="relative flex items-center">
+              <input id="viewer-passcode-input" type="text" placeholder="Enter or generate..." class="w-full h-11 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant dark:placeholder:text-dark-on-surface-variant pl-4 pr-11">
+              <button type="button" id="generate-passcode-btn" aria-label="Generate random passcode" class="absolute right-1.5 w-8 h-8 rounded-full inline-flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">shuffle</span>
+              </button>
+            </div>
+          </div>
+
+          <label class="flex flex-col gap-1.5 min-w-0">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Expires (Optional)</span>
+            <input id="viewer-expiry-input" type="date" class="w-full h-11 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface px-4">
+          </label>
+
+          <button type="submit" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full lg:w-auto h-11 inline-flex items-center justify-center gap-1.5 px-6 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:opacity-90 transition-opacity duration-state-change whitespace-nowrap">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Create</span>
+          </button>
+        </form>
+
+        <!-- Passcodes List -->
+        <div id="passcode-list" class="flex flex-col gap-2.5">
+          <div class="passcode-row rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-3.5 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex flex-col gap-1 min-w-0">
+              <div class="flex items-center gap-2">
+                <span data-design-text-token="title-md" class="passcode-label font-title text-title-md text-light-on-surface dark:text-dark-on-surface truncate">Mentor</span>
+                <span class="passcode-status px-2.5 py-0.5 rounded-full bg-light-profit-surface dark:bg-dark-profit-surface font-label text-label-sm text-light-on-profit-surface dark:text-dark-on-profit-surface whitespace-nowrap shrink-0">Active</span>
+              </div>
+              <span class="passcode-meta font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">Created Dec 20, 2026 · No expiry · Last used Dec 22, 09:50</span>
+            </div>
+
+            <div class="grid grid-cols-3 sm:flex items-center gap-2 shrink-0">
+              <button type="button" class="toggle-passcode-btn inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors whitespace-nowrap">
+                <span class="material-symbols-outlined text-[15px]" aria-hidden="true">power_settings_new</span>
+                <span>Disable</span>
+              </button>
+              <button type="button" class="edit-passcode-btn inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors whitespace-nowrap">
+                <span class="material-symbols-outlined text-[15px]" aria-hidden="true">edit</span>
+                <span>Edit</span>
+              </button>
+              <button type="button" class="revoke-passcode-btn inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full bg-loss-deep dark:bg-loss text-light-on-primary dark:text-dark-on-primary font-label text-label-md hover:opacity-90 transition-opacity whitespace-nowrap">
+                <span class="material-symbols-outlined text-[15px]" aria-hidden="true">delete</span>
+                <span>Revoke</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 1: UPDATE BYBIT API KEY                             -->
+  <!-- ========================================================= -->
+  <div id="api-key-modal" hidden role="dialog" aria-modal="true" aria-labelledby="api-key-modal-title" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-light-primary/50 dark:bg-dark-background/80">
+    <div class="w-full max-w-md rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-4 sm:p-gutter-lg shadow-xl flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between gap-2 pb-2 border-b border-light-outline-variant dark:border-dark-outline-variant">
+        <h2 id="api-key-modal-title" data-design-text-token="title-lg" class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">Update Bybit API Key</h2>
+        <button type="button" data-close-modal="api-key-modal" class="inline-flex items-center justify-center w-8 h-8 rounded-full hover:bg-light-surface-container dark:hover:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-label="Close modal">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <form id="api-key-form" class="flex flex-col gap-gutter-md">
+        <div class="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant px-3.5 py-2.5 flex items-start gap-2">
+          <span class="material-symbols-outlined text-[17px] text-profit-deep dark:text-profit shrink-0 mt-0.5" aria-hidden="true">verified_user</span>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Use a <strong class="text-light-on-surface dark:text-dark-on-surface">Read-Only</strong> Unified Trading API key. Withdrawal permissions are never required.</p>
+        </div>
+
+        <label class="flex flex-col gap-1.5">
+          <span data-design-text-token="label-md" class="font-label text-label-md">API Key <span class="text-loss-deep dark:text-loss">*</span></span>
+          <input id="bybit-api-key-input" type="text" value="yCcJ8K9pL2mQ4xR7dsHr" class="w-full rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant font-mono text-mono-md px-3 py-2">
+        </label>
+
+        <label class="flex flex-col gap-1.5">
+          <span data-design-text-token="label-md" class="font-label text-label-md">API Secret <span class="text-loss-deep dark:text-loss">*</span></span>
+          <input id="bybit-api-secret-input" type="password" placeholder="Enter new API secret..." class="w-full rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant font-mono text-mono-md px-3 py-2">
+        </label>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
+          <button type="button" data-close-modal="api-key-modal" class="px-4 py-2 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-lg">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg">Save API Key</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 2: EDIT VIEWER PASSCODE                             -->
+  <!-- ========================================================= -->
+  <div id="edit-passcode-modal" hidden role="dialog" aria-modal="true" aria-labelledby="edit-passcode-modal-title" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-light-primary/50 dark:bg-dark-background/80">
+    <div class="w-full max-w-md rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant p-4 sm:p-gutter-lg shadow-xl flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between gap-2 pb-2 border-b border-light-outline-variant dark:border-dark-outline-variant">
+        <h2 id="edit-passcode-modal-title" data-design-text-token="title-lg" class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">Edit Viewer Passcode</h2>
+        <button type="button" data-close-modal="edit-passcode-modal" class="inline-flex items-center justify-center w-8 h-8 rounded-full hover:bg-light-surface-container dark:hover:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-label="Close modal">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <form id="edit-passcode-form" class="flex flex-col gap-gutter-md">
+        <label class="flex flex-col gap-1.5">
+          <span data-design-text-token="label-md" class="font-label text-label-md">Viewer Label</span>
+          <input id="edit-passcode-label-input" type="text" class="w-full rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant font-body text-body-md px-3 py-2">
+        </label>
+
+        <div class="flex flex-col gap-1.5">
+          <label for="edit-passcode-code-input" data-design-text-token="label-md" class="font-label text-label-md">Passcode (min 4 chars)</label>
+          <div class="relative flex items-center">
+            <input id="edit-passcode-code-input" type="text" placeholder="Leave blank to keep current" class="w-full rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant font-mono text-mono-md pl-3 pr-10 py-2">
+            <button type="button" id="edit-generate-passcode-btn" aria-label="Generate random passcode" class="absolute right-1.5 w-7 h-7 rounded-full inline-flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">shuffle</span>
+            </button>
+          </div>
+        </div>
+
+        <label class="flex flex-col gap-1.5">
+          <span data-design-text-token="label-md" class="font-label text-label-md">Expires (Optional)</span>
+          <input id="edit-passcode-expiry-input" type="date" class="w-full rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant font-mono text-mono-sm px-3 py-2">
+        </label>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
+          <button type="button" data-close-modal="edit-passcode-modal" class="px-4 py-2 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-lg">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Navigation Bar -->
+  <nav aria-label="Mobile navigation" class="lg:hidden fixed bottom-3 inset-x-2 z-40 max-w-[calc(100vw-16px)] mx-auto rounded-full bg-light-surface/95 dark:bg-dark-surface/95 backdrop-blur-md border border-light-outline-variant dark:border-dark-outline-variant p-1 grid grid-cols-6 gap-0.5 shadow-lg">
+    <a href="#dashboard" class="min-w-0 flex flex-col items-center justify-center py-1.5 px-0.5 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant">
+      <span class="material-symbols-outlined text-[17px]" aria-hidden="true">dashboard</span>
+      <span class="font-label text-[10px] leading-tight mt-0.5 truncate">Home</span>
+    </a>
+    <a href="#calendar" class="min-w-0 flex flex-col items-center justify-center py-1.5 px-0.5 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant">
+      <span class="material-symbols-outlined text-[17px]" aria-hidden="true">calendar_today</span>
+      <span class="font-label text-[10px] leading-tight mt-0.5 truncate">Calendar</span>
+    </a>
+    <a href="#journal" class="min-w-0 flex flex-col items-center justify-center py-1.5 px-0.5 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant">
+      <span class="material-symbols-outlined text-[17px]" aria-hidden="true">menu_book</span>
+      <span class="font-label text-[10px] leading-tight mt-0.5 truncate">Journal</span>
+    </a>
+    <a href="#notes" class="min-w-0 flex flex-col items-center justify-center py-1.5 px-0.5 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant">
+      <span class="material-symbols-outlined text-[17px]" aria-hidden="true">description</span>
+      <span class="font-label text-[10px] leading-tight mt-0.5 truncate">Notes</span>
+    </a>
+    <a href="#analytics" class="min-w-0 flex flex-col items-center justify-center py-1.5 px-0.5 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant">
+      <span class="material-symbols-outlined text-[17px]" aria-hidden="true">bar_chart</span>
+      <span class="font-label text-[10px] leading-tight mt-0.5 truncate">Analytics</span>
+    </a>
+    <a href="#setups" class="min-w-0 flex flex-col items-center justify-center py-1.5 px-0.5 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant">
+      <span class="material-symbols-outlined text-[17px]" aria-hidden="true">layers</span>
+      <span class="font-label text-[10px] leading-tight mt-0.5 truncate">Setups</span>
+    </a>
+  </nav>
+
+  <script>
+    (function () {
+      // Theme Toggle
+      var btn = document.getElementById('theme-toggle');
+      if (btn) {
+        btn.addEventListener('click', function () {
+          var isDark = document.documentElement.classList.toggle('dark');
+          try {
+            localStorage.setItem('talmo-theme', isDark ? 'dark' : 'light');
+          } catch (e) {}
+        });
+      }
+
+      // Bybit Live Balance Dynamic Island Notch
+      var liveBtn = document.getElementById('bybit-live-btn');
+      var notch = document.getElementById('bybit-notch');
+      var notchClose = document.getElementById('bybit-notch-close');
+      var notchTimer = null;
+
+      function hideNotch() {
+        if (!notch) return;
+        notch.classList.add('opacity-0', 'scale-75', '-translate-y-4', 'pointer-events-none');
+        notch.classList.remove('opacity-100', 'scale-100', 'translate-y-0', 'pointer-events-auto');
+        notch.setAttribute('aria-hidden', 'true');
+        if (liveBtn) liveBtn.setAttribute('aria-expanded', 'false');
+      }
+
+      function showNotch() {
+        if (!notch) return;
+        if (notchTimer) clearTimeout(notchTimer);
+        notch.classList.remove('opacity-0', 'scale-75', '-translate-y-4', 'pointer-events-none');
+        notch.classList.add('opacity-100', 'scale-100', 'translate-y-0', 'pointer-events-auto');
+        notch.setAttribute('aria-hidden', 'false');
+        if (liveBtn) liveBtn.setAttribute('aria-expanded', 'true');
+        notchTimer = setTimeout(hideNotch, 4000);
+      }
+
+      if (liveBtn) {
+        liveBtn.addEventListener('click', function () {
+          if (notch && notch.getAttribute('aria-hidden') === 'false') {
+            hideNotch();
+          } else {
+            showNotch();
+          }
+        });
+      }
+      if (notchClose) {
+        notchClose.addEventListener('click', hideNotch);
+      }
+
+      function randomPasscode() {
+        var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        var code = '';
+        for (var i = 0; i < 8; i++) {
+          code += chars.charAt(Math.floor(Math.random() * chars.length));
+        }
+        return code;
+      }
+
+      // Generate Random Passcode
+      var genBtn = document.getElementById('generate-passcode-btn');
+      var passInput = document.getElementById('viewer-passcode-input');
+      if (genBtn && passInput) {
+        genBtn.addEventListener('click', function () {
+          passInput.value = randomPasscode();
+        });
+      }
+
+      // Passcode Active Count Update
+      var badge = document.getElementById('active-passcodes-badge');
+      function updateActiveCount() {
+        if (!badge) return;
+        var active = document.querySelectorAll('.passcode-row[data-active="true"], .passcode-row:not([data-active="false"])').length;
+        badge.textContent = active + ' Active';
+      }
+
+      // Create Passcode Form
+      var createForm = document.getElementById('create-passcode-form');
+      var labelInput = document.getElementById('viewer-label-input');
+      var expiryInput = document.getElementById('viewer-expiry-input');
+      var passcodeList = document.getElementById('passcode-list');
+      if (createForm && passcodeList) {
+        createForm.addEventListener('submit', function (e) {
+          e.preventDefault();
+          var label = (labelInput && labelInput.value.trim()) || 'Viewer';
+          var expiryText = expiryInput && expiryInput.value ? 'Expires ' + expiryInput.value : 'No expiry';
+          var row = document.createElement('div');
+          row.className = 'passcode-row rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-3.5 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3';
+          row.innerHTML =
+            '<div class="flex flex-col gap-1 min-w-0">' +
+              '<div class="flex items-center gap-2">' +
+                '<span data-design-text-token="title-md" class="passcode-label font-title text-title-md text-light-on-surface dark:text-dark-on-surface truncate"></span>' +
+                '<span class="passcode-status px-2.5 py-0.5 rounded-full bg-light-profit-surface dark:bg-dark-profit-surface font-label text-label-sm text-light-on-profit-surface dark:text-dark-on-profit-surface whitespace-nowrap shrink-0">Active</span>' +
+              '</div>' +
+              '<span class="passcode-meta font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">Created Dec 22, 2026 &middot; ' + expiryText + ' &middot; Never used</span>' +
+            '</div>' +
+            '<div class="grid grid-cols-3 sm:flex items-center gap-2 shrink-0">' +
+              '<button type="button" class="toggle-passcode-btn inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors whitespace-nowrap">' +
+                '<span class="material-symbols-outlined text-[15px]" aria-hidden="true">power_settings_new</span>' +
+                '<span>Disable</span>' +
+              '</button>' +
+              '<button type="button" class="edit-passcode-btn inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors whitespace-nowrap">' +
+                '<span class="material-symbols-outlined text-[15px]" aria-hidden="true">edit</span>' +
+                '<span>Edit</span>' +
+              '</button>' +
+              '<button type="button" class="revoke-passcode-btn inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full bg-loss-deep dark:bg-loss text-light-on-primary dark:text-dark-on-primary font-label text-label-md hover:opacity-90 transition-opacity whitespace-nowrap">' +
+                '<span class="material-symbols-outlined text-[15px]" aria-hidden="true">delete</span>' +
+                '<span>Revoke</span>' +
+              '</button>' +
+            '</div>';
+          row.querySelector('.passcode-label').textContent = label;
+          passcodeList.appendChild(row);
+          if (labelInput) labelInput.value = '';
+          if (passInput) passInput.value = '';
+          if (expiryInput) expiryInput.value = '';
+          updateActiveCount();
+        });
+      }
+
+      // Modals: Update API Key & Edit Passcode
+      var apiKeyModal = document.getElementById('api-key-modal');
+      var openApiKeyBtn = document.getElementById('open-api-key-btn');
+      var apiKeyForm = document.getElementById('api-key-form');
+      if (openApiKeyBtn && apiKeyModal) {
+        openApiKeyBtn.addEventListener('click', function () {
+          apiKeyModal.hidden = false;
+        });
+      }
+      if (apiKeyForm && apiKeyModal) {
+        apiKeyForm.addEventListener('submit', function (e) {
+          e.preventDefault();
+          apiKeyModal.hidden = true;
+        });
+      }
+
+      var editModal = document.getElementById('edit-passcode-modal');
+      var editLabelInput = document.getElementById('edit-passcode-label-input');
+      var editCodeInput = document.getElementById('edit-passcode-code-input');
+      var editGenBtn = document.getElementById('edit-generate-passcode-btn');
+      var editForm = document.getElementById('edit-passcode-form');
+      var activeEditRow = null;
+
+      if (editGenBtn && editCodeInput) {
+        editGenBtn.addEventListener('click', function () {
+          editCodeInput.value = randomPasscode();
+        });
+      }
+      if (editForm && editModal) {
+        editForm.addEventListener('submit', function (e) {
+          e.preventDefault();
+          if (activeEditRow && editLabelInput && editLabelInput.value.trim()) {
+            var lbl = activeEditRow.querySelector('.passcode-label');
+            if (lbl) lbl.textContent = editLabelInput.value.trim();
+          }
+          editModal.hidden = true;
+          activeEditRow = null;
+        });
+      }
+
+      document.querySelectorAll('[data-close-modal]').forEach(function (closeBtn) {
+        closeBtn.addEventListener('click', function () {
+          var el = document.getElementById(closeBtn.getAttribute('data-close-modal'));
+          if (el) el.hidden = true;
+        });
+      });
+
+      // Toggle Disable / Enable, Edit & Revoke on passcode rows
+      document.addEventListener('click', function (e) {
+        var toggleBtn = e.target.closest('.toggle-passcode-btn');
+        if (toggleBtn) {
+          var row = toggleBtn.closest('.passcode-row');
+          var statusEl = row ? row.querySelector('.passcode-status') : null;
+          var labelSpan = toggleBtn.querySelector('span:last-child');
+          if (row && statusEl && labelSpan) {
+            var isDisabled = row.getAttribute('data-active') === 'false';
+            if (isDisabled) {
+              row.setAttribute('data-active', 'true');
+              statusEl.textContent = 'Active';
+              statusEl.className = 'passcode-status px-2.5 py-0.5 rounded-full bg-light-profit-surface dark:bg-dark-profit-surface font-label text-label-sm text-light-on-profit-surface dark:text-dark-on-profit-surface whitespace-nowrap shrink-0';
+              labelSpan.textContent = 'Disable';
+            } else {
+              row.setAttribute('data-active', 'false');
+              statusEl.textContent = 'Disabled';
+              statusEl.className = 'passcode-status px-2.5 py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap shrink-0';
+              labelSpan.textContent = 'Enable';
+            }
+            updateActiveCount();
+          }
+        }
+        var editBtn = e.target.closest('.edit-passcode-btn');
+        if (editBtn && editModal) {
+          activeEditRow = editBtn.closest('.passcode-row');
+          var currentLabel = activeEditRow ? activeEditRow.querySelector('.passcode-label') : null;
+          if (editLabelInput && currentLabel) editLabelInput.value = currentLabel.textContent.trim();
+          if (editCodeInput) editCodeInput.value = '';
+          editModal.hidden = false;
+        }
+        var revokeBtn = e.target.closest('.revoke-passcode-btn');
+        if (revokeBtn) {
+          var rowToRemove = revokeBtn.closest('.passcode-row');
+          if (rowToRemove) {
+            rowToRemove.remove();
+            updateActiveCount();
+          }
+        }
+      });
+    })();
+  </script>
+
+
+</body></html>

@@ -277,6 +277,60 @@ function findMatchingJournal(key, fallbackItem, journals = []) {
   return null;
 }
 
+function findParentPreJournal(tradeItem, journals = []) {
+  if (!tradeItem?.symbol) return null;
+  const sym = String(tradeItem.symbol || '').toUpperCase();
+  const side = normalizeSide(tradeItem.side || tradeItem.direction);
+  const openMs = Number(tradeItem.openTime || 0);
+  const closedMs =
+    Number(tradeItem.closedTime || 0) ||
+    (tradeItem.dateClosed ? new Date(`${tradeItem.dateClosed}T23:59:59`).getTime() : Date.now());
+
+  const candidates = journals.filter((j) => {
+    if (tradeItem.tradeId && (j.tradeId === tradeItem.tradeId || j.orderKey === `TRADE:${tradeItem.tradeId}`)) {
+      return false;
+    }
+    if (String(j.symbol || '').toUpperCase() !== sym || normalizeSide(j.side) !== side) {
+      return false;
+    }
+    const hasPreContent = Boolean(
+      j.patternId || j.entryReason || j.prePsychology || (Array.isArray(j.preImages) && j.preImages.length > 0)
+    );
+    return j.status === 'PRE_TRADE' || j.status === 'MONITORING' || hasPreContent;
+  });
+
+  if (candidates.length === 0) return null;
+
+  if (openMs > 0) {
+    let best = null;
+    let bestDiff = Infinity;
+    for (const j of candidates) {
+      const parts = String(j.orderKey || '').split(':');
+      const keyTs = parts.length >= 4 ? Number(parts[parts.length - 1]) : NaN;
+      const jTs =
+        Number.isFinite(keyTs) && keyTs > 1e11
+          ? keyTs
+          : j.createdAt
+          ? new Date(j.createdAt).getTime()
+          : NaN;
+      if (!Number.isFinite(jTs)) continue;
+      const diff = Math.abs(jTs - openMs);
+      if (diff <= 120000 && diff < bestDiff) {
+        bestDiff = diff;
+        best = j;
+      }
+    }
+    if (best) return best;
+  }
+
+  return (
+    candidates.find((j) => {
+      const jCreatedMs = j.createdAt ? new Date(j.createdAt).getTime() : 0;
+      return !jCreatedMs || jCreatedMs <= closedMs + 60000;
+    }) || null
+  );
+}
+
 export function TradeJournalView({
   patterns = [],
   trades = [],
@@ -680,6 +734,13 @@ export function TradeJournalView({
         return prev;
       });
       const existing = findMatchingJournal(key, fallbackItem, savedJournals);
+      const isCompletedContext =
+        targetSubPage === 'COMPLETED' ||
+        fallbackItem?.orderType === 'COMPLETED' ||
+        Boolean(fallbackItem?.tradeId);
+      const parentPre = isCompletedContext
+        ? findParentPreJournal(fallbackItem || existing, savedJournals)
+        : null;
       const resolvedKey = existing?.orderKey || key;
       setActiveKey(resolvedKey);
       setConfirmDeleteJournal(false);
@@ -700,6 +761,13 @@ export function TradeJournalView({
       );
 
       if (existing) {
+        const ownPreImages = Array.isArray(existing.preImages) ? existing.preImages : [];
+        const inheritedPreImages =
+          ownPreImages.length > 0
+            ? ownPreImages
+            : Array.isArray(parentPre?.preImages)
+            ? parentPre.preImages
+            : [];
         const nextForm = {
           ...EMPTY_FORM,
           ...existing,
@@ -707,19 +775,31 @@ export function TradeJournalView({
           entryPrice: fallbackItem?.entryPrice || existing.entryPrice || '',
           stopLoss: fallbackItem?.stopLoss || existing.stopLoss || '',
           takeProfit: fallbackItem?.takeProfit || existing.takeProfit || '',
-          patternId: existing.patternId || '',
-          session: existing.session || autoOpenSession,
+          patternId: existing.patternId || parentPre?.patternId || '',
+          entryReason: existing.entryReason || parentPre?.entryReason || '',
+          marketCondition: existing.marketCondition || parentPre?.marketCondition || '',
+          coinCondition: existing.coinCondition || parentPre?.coinCondition || '',
+          liq7d: existing.liq7d || parentPre?.liq7d || '',
+          liq30d: existing.liq30d || parentPre?.liq30d || '',
+          session: existing.session || parentPre?.session || autoOpenSession,
+          plannedExit: existing.plannedExit || parentPre?.plannedExit || '',
+          prePsychology: existing.prePsychology || parentPre?.prePsychology || '',
           exitSession:
             existing.exitSession || (targetSubPage === 'COMPLETED' ? autoCloseSession : ''),
-          preImages: Array.isArray(existing.preImages) ? existing.preImages : [],
+          preImages: inheritedPreImages,
           slImages: Array.isArray(existing.slImages) ? existing.slImages : [],
           tpImages: Array.isArray(existing.tpImages) ? existing.tpImages : [],
           mistakeTags: Array.isArray(existing.mistakeTags) ? existing.mistakeTags : [],
-          followedPlan: typeof existing.followedPlan === 'boolean' ? existing.followedPlan : null,
+          followedPlan:
+            typeof existing.followedPlan === 'boolean'
+              ? existing.followedPlan
+              : typeof parentPre?.followedPlan === 'boolean'
+              ? parentPre.followedPlan
+              : null,
         };
         savedBaselineRef.current = JSON.stringify(nextForm);
         initialImagesRef.current = {
-          preImages: nextForm.preImages,
+          preImages: ownPreImages,
           slImages: nextForm.slImages,
           tpImages: nextForm.tpImages,
         };
@@ -742,7 +822,18 @@ export function TradeJournalView({
           ...fallbackItem,
           orderKey: resolvedKey,
           status: defaultStatus,
-          session: autoOpenSession,
+          patternId: fallbackItem.patternId || parentPre?.patternId || '',
+          entryReason: parentPre?.entryReason || '',
+          marketCondition: parentPre?.marketCondition || '',
+          coinCondition: parentPre?.coinCondition || '',
+          liq7d: parentPre?.liq7d || '',
+          liq30d: parentPre?.liq30d || '',
+          session: parentPre?.session || autoOpenSession,
+          plannedExit: parentPre?.plannedExit || '',
+          prePsychology: parentPre?.prePsychology || '',
+          preImages: Array.isArray(parentPre?.preImages) ? parentPre.preImages : [],
+          followedPlan:
+            typeof parentPre?.followedPlan === 'boolean' ? parentPre.followedPlan : null,
           exitSession: targetSubPage === 'COMPLETED' ? autoCloseSession : '',
         });
         return;
