@@ -6,7 +6,8 @@ import { Skeleton, TableRowsSkeleton } from '@/components/ui/Skeleton';
 import { AlertBanner } from '@/components/feedback/AlertBanner';
 import { useGlobalData } from '@/context/GlobalDataContext';
 import { formatCurrency } from '@/utils/formatters';
-import { Activity, ArrowLeftRight, BookOpen, Clock, RefreshCw } from 'lucide-react';
+import { Activity, ArrowLeftRight, BookOpen, Clock, Image as ImageIcon, RefreshCw } from 'lucide-react';
+import { BybitPnlModal } from '@/features/journal/BybitPnlCard';
 
 function formatPrice(val) {
   if (val === '' || val === null || val === undefined) return '—';
@@ -46,6 +47,7 @@ export function LiveOrdersCard({ onOpenJournal }) {
   const [isStale, setIsStale] = useState(false);
   const [syncError, setSyncError] = useState(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [selectedPnlPosId, setSelectedPnlPosId] = useState(null);
   const inFlightRef = useRef(false);
   const lastSnapshotRef = useRef('');
   const failCountRef = useRef(0);
@@ -285,7 +287,7 @@ export function LiveOrdersCard({ onOpenJournal }) {
                     <col className="w-[100px]" />
                     <col className="w-[115px]" />
                     <col className="w-[125px]" />
-                    {onOpenJournal && <col className="w-[125px]" />}
+                    <col className={onOpenJournal ? 'w-[165px]' : 'w-[70px]'} />
                   </colgroup>
                   <thead className="bg-surface-low text-muted-foreground font-medium border-b border-border text-xs">
                     <tr>
@@ -304,7 +306,7 @@ export function LiveOrdersCard({ onOpenJournal }) {
                       <th scope="col" className="py-3 px-4">Time Open</th>
                       <th scope="col" className="py-3 px-4 text-right">Unrealized P&amp;L</th>
                       <th scope="col" className="py-3 px-4 text-right">Realized / Funding</th>
-                      {onOpenJournal && <th scope="col" className="py-3 px-4 text-right">Journal</th>}
+                      <th scope="col" className="py-3 px-4 text-right">{onOpenJournal ? 'Journal' : 'Share'}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -384,18 +386,29 @@ export function LiveOrdersCard({ onOpenJournal }) {
                           >
                             {formatCurrency(realized)}
                           </td>
-                          {onOpenJournal && (
-                            <td className="py-3.5 pl-4 pr-5 text-right">
+                          <td className="py-3.5 pl-4 pr-5 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1.5">
                               <button
                                 type="button"
-                                onClick={() => onOpenJournal(pos)}
-                                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-border bg-surface-low dark:bg-muted text-xs font-medium text-foreground hover:bg-muted dark:hover:bg-surface-high transition-colors cursor-pointer"
+                                onClick={() => setSelectedPnlPosId(pos.id)}
+                                className="inline-flex items-center justify-center p-1.5 rounded-full border border-border bg-surface-low dark:bg-muted text-muted-foreground hover:text-foreground hover:bg-muted dark:hover:bg-surface-high transition-colors cursor-pointer"
+                                title="View Bybit Share P&L Card"
+                                aria-label={`View Bybit Share P&L card for ${pos.symbol}`}
                               >
-                                <BookOpen className="w-3.5 h-3.5" />
-                                <span>Journal</span>
+                                <ImageIcon className="w-3.5 h-3.5" />
                               </button>
-                            </td>
-                          )}
+                              {onOpenJournal && (
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenJournal(pos)}
+                                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-border bg-surface-low dark:bg-muted text-xs font-medium text-foreground hover:bg-muted dark:hover:bg-surface-high transition-colors cursor-pointer"
+                                >
+                                  <BookOpen className="w-3.5 h-3.5" />
+                                  <span>Journal</span>
+                                </button>
+                              )}
+                            </div>
+                          </td>
                         </tr>
                       );
                     })}
@@ -498,6 +511,18 @@ export function LiveOrdersCard({ onOpenJournal }) {
           )}
         </div>
       )}
+      <BybitPnlModal
+        trade={
+          selectedPnlPosId
+            ? (() => {
+                const pos = positions.find((p) => p.id === selectedPnlPosId);
+                return pos ? { ...pos, isLive: true } : null;
+              })()
+            : null
+        }
+        isOpen={Boolean(selectedPnlPosId)}
+        onClose={() => setSelectedPnlPosId(null)}
+      />
     </section>
   );
 }

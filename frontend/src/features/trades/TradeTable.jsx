@@ -1,13 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { BookOpen, ChevronLeft, ChevronRight, FileText } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, FileText, Image as ImageIcon } from 'lucide-react';
+import { BybitPnlModal } from '@/features/journal/BybitPnlCard';
 import { formatCurrency, formatRMultiple, formatDate } from '@/utils/formatters';
 
 const PAGE_SIZE = 20;
 
 export function TradeTable({ trades = [], patterns = [], onOpenTradeJournal = null, scrollRef = null }) {
   const [page, setPage] = useState(1);
+  const [selectedPnlTrade, setSelectedPnlTrade] = useState(null);
 
   const patternMap = React.useMemo(() => {
     return new Map(patterns.map((p) => [p.id, p.name]));
@@ -90,6 +92,15 @@ export function TradeTable({ trades = [], patterns = [], onOpenTradeJournal = nu
                       <div className="inline-flex items-center gap-1.5">
                         <button
                           type="button"
+                          onClick={() => setSelectedPnlTrade(t)}
+                          className="inline-flex items-center justify-center p-1.5 rounded-full border border-border bg-surface-low dark:bg-muted text-muted-foreground hover:text-foreground hover:bg-muted dark:hover:bg-surface-high transition-colors cursor-pointer"
+                          title="View Bybit Share P&L Card"
+                          aria-label={`View Bybit Share P&L card for ${t.symbol}`}
+                        >
+                          <ImageIcon className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => onOpenTradeJournal(t, 'COMPLETED')}
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-border bg-surface-low dark:bg-muted text-xs font-medium text-foreground hover:bg-muted dark:hover:bg-surface-high transition-colors cursor-pointer"
                           title="Edit Post-Trade SL/TP in Trade Journal"
@@ -146,6 +157,12 @@ export function TradeTable({ trades = [], patterns = [], onOpenTradeJournal = nu
           </div>
         </div>
       )}
+
+      <BybitPnlModal
+        trade={selectedPnlTrade}
+        isOpen={Boolean(selectedPnlTrade)}
+        onClose={() => setSelectedPnlTrade(null)}
+      />
     </div>
   );
 }
