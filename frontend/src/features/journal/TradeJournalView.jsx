@@ -1514,7 +1514,7 @@ export function TradeJournalView({
 
               <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                 <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-muted text-muted-foreground">
-                  {formData.orderType}
+                  {completedTradeDetails?.orderType || formData.orderType}
                 </span>
                 {(activeLivePosition?.tradeMode || completedTradeDetails?.tradeMode) && (
                   <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-muted text-foreground">
@@ -1526,6 +1526,12 @@ export function TradeJournalView({
                     {activeLivePosition?.leverage || completedTradeDetails?.leverageNum}x
                   </span>
                 )}
+                <span className="text-[11px] font-mono font-medium px-2.5 py-0.5 rounded-full bg-loss-surface/70 text-loss-text">
+                  SL: {formatPrice(formData.stopLoss)}
+                </span>
+                <span className="text-[11px] font-mono font-medium px-2.5 py-0.5 rounded-full bg-profit-surface/70 text-profit-text">
+                  TP: {formatPrice(formData.takeProfit)}
+                </span>
                 {completedTradeDetails?.isLiquidated && (
                   <span className="text-[11px] font-mono font-semibold uppercase px-2.5 py-0.5 rounded-full bg-loss-surface text-on-loss-surface">
                     LIQUIDATED
@@ -1545,22 +1551,33 @@ export function TradeJournalView({
                   {formatPrice(formData.entryPrice)}
                 </span>
               </div>
+              {completedTradeDetails ? (
+                <div className="rounded-md bg-surface-low dark:bg-muted border border-border p-3">
+                  <span className="block text-[11px] font-semibold text-muted-foreground uppercase">Exit Price</span>
+                  <span className="font-mono text-sm font-semibold text-foreground tabular-nums" title={completedTradeDetails.exit ? `$${completedTradeDetails.exit}` : undefined}>
+                    {formatPrice(completedTradeDetails.exit)}
+                  </span>
+                </div>
+              ) : (
+                <div className="rounded-md bg-surface-low dark:bg-muted border border-border p-3">
+                  <span className="block text-[11px] font-semibold text-muted-foreground uppercase">
+                    {activeLivePosition ? 'Mark Price' : 'Limit Price'}
+                  </span>
+                  <span className="font-mono text-sm font-semibold text-foreground tabular-nums">
+                    {formatPrice(activeLivePosition?.markPrice ?? formData.entryPrice)}
+                  </span>
+                </div>
+              )}
               <div className="rounded-md bg-surface-low dark:bg-muted border border-border p-3">
-                <span className="block text-[11px] font-semibold text-muted-foreground uppercase">Stop Loss</span>
-                <span className="font-mono text-sm font-semibold text-loss-text tabular-nums" title={formData.stopLoss ? `$${formData.stopLoss}` : undefined}>
-                  {formatPrice(formData.stopLoss)}
+                <span className="block text-[11px] font-semibold text-muted-foreground uppercase">
+                  {completedTradeDetails?.rMultiple != null ? 'Realized R' : 'Planned R:R'}
                 </span>
-              </div>
-              <div className="rounded-md bg-surface-low dark:bg-muted border border-border p-3">
-                <span className="block text-[11px] font-semibold text-muted-foreground uppercase">Take Profit</span>
-                <span className="font-mono text-sm font-semibold text-profit-text tabular-nums" title={formData.takeProfit ? `$${formData.takeProfit}` : undefined}>
-                  {formatPrice(formData.takeProfit)}
-                </span>
-              </div>
-              <div className="rounded-md bg-surface-low dark:bg-muted border border-border p-3">
-                <span className="block text-[11px] font-semibold text-muted-foreground uppercase">Planned R:R</span>
                 <span className="font-mono text-sm font-semibold text-foreground tabular-nums">
                   {(() => {
+                    if (completedTradeDetails?.rMultiple != null) {
+                      const r = Number(completedTradeDetails.rMultiple);
+                      return `${r >= 0 ? '+' : ''}${r.toFixed(2)}R`;
+                    }
                     const e = Number(formData.entryPrice);
                     const s = Number(formData.stopLoss);
                     const t = Number(formData.takeProfit);
@@ -1570,6 +1587,12 @@ export function TradeJournalView({
                       ? `1 : ${(reward / risk).toFixed(2)}`
                       : '—';
                   })()}
+                </span>
+              </div>
+              <div className="rounded-md bg-surface-low dark:bg-muted border border-border p-3">
+                <span className="block text-[11px] font-semibold text-muted-foreground uppercase">Order Type</span>
+                <span className="font-mono text-sm font-semibold text-foreground tabular-nums">
+                  {completedTradeDetails?.orderType || formData.orderType || '—'}
                 </span>
               </div>
             </div>
@@ -1612,17 +1635,36 @@ export function TradeJournalView({
                   </span>
                 </div>
 
-                <div className="rounded-md bg-surface-low dark:bg-muted border border-border p-3">
-                  <span className="block text-[11px] font-semibold text-muted-foreground uppercase">
-                    Liquidation Price
-                  </span>
-                  <span
-                    className="font-mono text-sm font-semibold text-loss-text tabular-nums"
-                    title={completedTradeDetails.liqPrice ? `$${completedTradeDetails.liqPrice}` : undefined}
-                  >
-                    {formatPrice(completedTradeDetails.liqPrice)}
-                  </span>
-                </div>
+                {completedTradeDetails.liqPrice != null ? (
+                  <div className="rounded-md bg-surface-low dark:bg-muted border border-border p-3">
+                    <span className="block text-[11px] font-semibold text-muted-foreground uppercase">
+                      Liquidation Price
+                    </span>
+                    <span
+                      className="font-mono text-sm font-semibold text-loss-text tabular-nums"
+                      title={`$${completedTradeDetails.liqPrice}`}
+                    >
+                      {formatPrice(completedTradeDetails.liqPrice)}
+                    </span>
+                  </div>
+                ) : (
+                  <div className="rounded-md bg-surface-low dark:bg-muted border border-border p-3">
+                    <span className="block text-[11px] font-semibold text-muted-foreground uppercase">
+                      Funding Fee
+                    </span>
+                    <span
+                      className={`font-mono text-sm font-semibold tabular-nums ${
+                        Number(completedTradeDetails.fundingFee || 0) < 0
+                          ? 'text-loss-text'
+                          : Number(completedTradeDetails.fundingFee || 0) > 0
+                          ? 'text-profit-text'
+                          : 'text-foreground'
+                      }`}
+                    >
+                      {formatCurrency(completedTradeDetails.fundingFee || 0)}
+                    </span>
+                  </div>
+                )}
 
                 {/* Size & Cost */}
                 <div className="rounded-md bg-surface-low dark:bg-muted border border-border p-3">

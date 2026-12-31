@@ -222,6 +222,35 @@ function MainAppLayout() {
     enableOfflineMode,
   } = useGlobalData();
 
+function mapArchivedTrade(t) {
+  return {
+    id: t.id,
+    patternId: t.patternId || null,
+    symbol: t.symbol,
+    direction: t.side || t.direction || 'LONG',
+    dateClosed: t.dateClosed,
+    entry: t.entryPrice || t.entry,
+    exit: t.exitPrice || t.exit,
+    quantity: t.qty || t.quantity,
+    fees: t.fee || t.fees || 0,
+    openFee: t.openFee ?? null,
+    closeFee: t.closeFee ?? null,
+    fundingFee: t.fundingFee ?? null,
+    stopLoss: t.stopLoss ?? null,
+    target: t.target ?? null,
+    leverage: t.leverage ?? null,
+    tradeMode: t.tradeMode || null,
+    orderType: t.orderType || null,
+    rMultiple: t.rMultiple ?? null,
+    netPnL: Number(t.netPnL) || 0,
+    roi: t.roi || 0,
+    openTime: t.openTime || null,
+    closedTime: t.closedTime || t.updatedTime || null,
+    createdAt: t.createdAt || null,
+    source: t.source || 'bybit_archive',
+  };
+}
+
   // Load production patterns & trades (merging database with permanent Bybit archive)
   const loadData = useCallback(async () => {
     setIsLoading(true);
@@ -232,25 +261,7 @@ function MainAppLayout() {
         bybitService.getAllArchived().catch(() => ({ data: [] })),
       ]);
 
-      const archivedList = (archiveRes?.data || []).map((t) => ({
-        id: t.id,
-        patternId: t.patternId || null,
-        symbol: t.symbol,
-        direction: t.side || t.direction || 'LONG',
-        dateClosed: t.dateClosed,
-        entry: t.entryPrice || t.entry,
-        exit: t.exitPrice || t.exit,
-        quantity: t.qty || t.quantity,
-        fees: t.fee || t.fees || 0,
-        stopLoss: t.stopLoss ?? null,
-        rMultiple: t.rMultiple ?? null,
-        netPnL: Number(t.netPnL) || 0,
-        roi: t.roi || 0,
-        openTime: t.openTime || null,
-        closedTime: t.closedTime || t.updatedTime || null,
-        createdAt: t.createdAt || null,
-        source: t.source || 'bybit_archive',
-      }));
+      const archivedList = (archiveRes?.data || []).map(mapArchivedTrade);
 
       // Combine database trades and archived trades, deduplicating by ID
       const tradeMap = new Map();
@@ -291,25 +302,7 @@ function MainAppLayout() {
         bybitService.getAllArchived().catch(() => ({ data: [] })),
       ]);
 
-      const archivedList = (archiveRes?.data || []).map((t) => ({
-        id: t.id,
-        patternId: t.patternId || null,
-        symbol: t.symbol,
-        direction: t.side || t.direction || 'LONG',
-        dateClosed: t.dateClosed,
-        entry: t.entryPrice || t.entry,
-        exit: t.exitPrice || t.exit,
-        quantity: t.qty || t.quantity,
-        fees: t.fee || t.fees || 0,
-        stopLoss: t.stopLoss ?? null,
-        rMultiple: t.rMultiple ?? null,
-        netPnL: Number(t.netPnL) || 0,
-        roi: t.roi || 0,
-        openTime: t.openTime || null,
-        closedTime: t.closedTime || t.updatedTime || null,
-        createdAt: t.createdAt || null,
-        source: t.source || 'bybit_archive',
-      }));
+      const archivedList = (archiveRes?.data || []).map(mapArchivedTrade);
 
       const tradeMap = new Map();
       archivedList.forEach((t) => tradeMap.set(t.id, t));

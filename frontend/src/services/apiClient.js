@@ -47,20 +47,39 @@ export const apiClient = {
   },
 
   /**
-   * Check backend & database health
+   * Check backend & database health (with 10s timeout and HTML interstitial guard for Render cold starts)
    */
-  checkHealth: async () => {
+  checkHealth: async (timeoutMs = 10000) => {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+
     try {
       const res = await fetch(`${API_BASE}/health`, {
         method: 'GET',
         cache: 'no-store',
         credentials: 'include',
+        ...(controller ? { signal: controller.signal } : {}),
       });
-      if (res.ok) {
+      const contentType = res.headers?.get?.('content-type') || '';
+
+      if (res.ok && contentType.includes('application/json')) {
         const data = await res.json();
         notifyListeners({ isOnline: true, isDegraded: !data.success, error: null });
         return { isOnline: true, data };
       }
+
+      if (res.ok) {
+        // Non-JSON 200 (e.g. Render wake-up HTML page or proxy fallback)
+        const wakingError = new ApiError(
+          'Backend is waking up (received non-JSON response)',
+          503,
+          null,
+          'health'
+        );
+        notifyListeners({ isOnline: false, error: wakingError });
+        return { isOnline: false, status: 503, error: wakingError.message };
+      }
+
       const text = await res.text();
       notifyListeners({
         isOnline: false,
@@ -68,11 +87,17 @@ export const apiClient = {
       });
       return { isOnline: false, status: res.status };
     } catch (err) {
+      const message =
+        err?.name === 'AbortError'
+          ? 'Health check timed out — backend may be waking up'
+          : 'Unable to connect to backend server. Is it running on port 5000?';
       notifyListeners({
         isOnline: false,
-        error: new ApiError('Unable to connect to backend server. Is it running on port 5000?', 0, err.message, 'health'),
+        error: new ApiError(message, 0, err.message, 'health'),
       });
       return { isOnline: false, error: err.message };
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
     }
   },
 
