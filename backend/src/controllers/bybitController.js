@@ -95,8 +95,8 @@ export const bybitController = {
         environment,
       });
 
-      // Immediately trigger background trade sync for the newly connected account
-      bybitAutoSync.runSync({ lookbackDays: 30 }).catch(() => {});
+      // Immediately trigger background trade sync for the newly connected account (Oct–Dec lookback)
+      bybitAutoSync.runSync({ lookbackDays: 90 }).catch(() => {});
 
       res.status(200).json({
         success: true,

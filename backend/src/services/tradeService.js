@@ -47,10 +47,11 @@ export const tradeService = {
       const leverageNum = Number(t.leverage || t.rawBybit?.leverage || 1) || 1;
       const positionValue = Number(t.rawBybit?.cumEntryValue || entryNum * qtyNum || 0);
       const margin = leverageNum > 0 ? Number((positionValue / leverageNum).toFixed(2)) : 0;
-      const openTime = Number(t.openTime || t.rawBybit?.createdTime || 0) || null;
+      const openTime = Number(t.openTime || 0) || null;
       const closedTime = Number(t.closedTime || t.rawBybit?.updatedTime || 0) || null;
       const openFee = Number(t.openFee ?? t.rawBybit?.openFee ?? 0);
       const closeFee = Number(t.closeFee ?? t.rawBybit?.closeFee ?? 0);
+      const fundingFee = Number(t.fundingFee || 0);
       const totalFee = Number((openFee + closeFee || Number(t.fee || t.fees || 0)).toFixed(4));
       const execType = t.execType || t.rawBybit?.execType || 'Trade';
       const isLiquidated = execType === 'BustTrade' || execType === 'AdlTrade';
@@ -74,6 +75,7 @@ export const tradeService = {
         fees: String(totalFee),
         openFee: Number(openFee.toFixed(4)),
         closeFee: Number(closeFee.toFixed(4)),
+        fundingFee: Number(fundingFee.toFixed(4)),
         stopLoss: t.stopLoss ?? null,
         target: t.target ?? null,
         liqPrice: resolvedLiqPrice,

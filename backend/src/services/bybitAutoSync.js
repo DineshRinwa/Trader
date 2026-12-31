@@ -57,7 +57,7 @@ export const bybitAutoSync = {
   /**
    * Starts the background polling worker for automatic trade fetching.
    */
-  start({ intervalMs = DEFAULT_INTERVAL_MS, initialLookbackDays = 30 } = {}) {
+  start({ intervalMs = DEFAULT_INTERVAL_MS, initialLookbackDays = 90 } = {}) {
     if (state.intervalId) {
       clearInterval(state.intervalId);
     }

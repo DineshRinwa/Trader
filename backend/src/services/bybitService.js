@@ -355,7 +355,7 @@ export const bybitService = {
     const allItems = [];
     let cursor = null;
     let pageCount = 0;
-    const maxPages = 5;
+    const maxPages = 20;
 
     do {
       const params = {
@@ -388,7 +388,12 @@ export const bybitService = {
       const closedTime = parseInt(item.updatedTime || item.createdTime, 10);
       const dateObj = new Date(closedTime);
 
-      const side = item.side?.toLowerCase() === 'buy' ? 'LONG' : 'SHORT';
+      // In Bybit /v5/position/closed-pnl, item.side is the CLOSING order side:
+      // 'Sell' closes a LONG position; 'Buy' closes a SHORT position.
+      const side = item.side?.toLowerCase() === 'sell' ? 'LONG' : 'SHORT';
+      const openFee = Math.abs(parseFloat(item.openFee || '0')) || 0;
+      const closeFee = Math.abs(parseFloat(item.closeFee || '0')) || 0;
+      const fee = Number((openFee + closeFee).toFixed(4));
 
       // Approximate ROI percentage: closedPnl / (entryValue / leverage) * 100
       const entryValue = entryPrice * qty;
@@ -405,10 +410,14 @@ export const bybitService = {
         entryPrice,
         exitPrice,
         closedPnl,
-        netPnL: closedPnl, // Updated when execution fees are correlated
+        netPnL: Number(closedPnl.toFixed(2)),
         roi: Number(roi.toFixed(2)),
         leverage,
+        openFee,
+        closeFee,
+        fee,
         orderType: item.orderType || 'Market',
+        repairedSideFeeV1: true,
         closedTime,
         dateClosed: !isNaN(dateObj.getTime())
           ? dateObj.toISOString().split('T')[0]
@@ -470,7 +479,7 @@ export const bybitService = {
     const allExecs = [];
     let cursor = null;
     let pageCount = 0;
-    const maxPages = 5;
+    const maxPages = 20;
 
     do {
       const params = {
@@ -499,6 +508,7 @@ export const bybitService = {
       orderId: e.orderId,
       symbol: e.symbol,
       side: e.side,
+      execType: e.execType || 'Trade',
       execPrice: parseFloat(e.execPrice || '0'),
       execQty: parseFloat(e.execQty || '0'),
       execFee: parseFloat(e.execFee || '0'),
@@ -507,6 +517,346 @@ export const bybitService = {
       closedSize: parseFloat(e.closedSize || '0'),
       isMaker: e.isMaker,
     }));
+  },
+
+  /**
+   * Retrieves historical orders (/v5/order/history) for exact orderType, stopLoss, and takeProfit
+   */
+  async getOrderHistory({ category = 'linear', symbol, startTime, endTime, limit = 50 }) {
+    if (startTime && endTime && Number(endTime) - Number(startTime) > MAX_CHUNK_MS) {
+      const windows = create7DayWindows(startTime, endTime);
+      const allOrders = [];
+      const seenIds = new Set();
+
+      for (const win of windows) {
+        try {
+          const chunk = await this._fetchOrderHistoryWindow({
+            category,
+            symbol,
+            startTime: win.startTime,
+            endTime: win.endTime,
+            limit: 50,
+          });
+          for (const ord of chunk) {
+            if (!seenIds.has(ord.orderId)) {
+              seenIds.add(ord.orderId);
+              allOrders.push(ord);
+            }
+          }
+        } catch (err) {
+          console.warn(`[BybitService] Order history chunk error [${win.startTime}-${win.endTime}]:`, err.message);
+        }
+        await new Promise((r) => setTimeout(r, 60));
+      }
+      return allOrders;
+    }
+
+    return this._fetchOrderHistoryWindow({ category, symbol, startTime, endTime, limit });
+  },
+
+  async _fetchOrderHistoryWindow({ category = 'linear', symbol, startTime, endTime, limit = 50 }) {
+    const allItems = [];
+    let cursor = null;
+    let pageCount = 0;
+    const maxPages = 20;
+
+    do {
+      const params = {
+        category,
+        limit: Math.min(limit, 50),
+      };
+      if (symbol) params.symbol = symbol;
+      if (startTime) params.startTime = startTime;
+      if (endTime) params.endTime = endTime;
+      if (cursor) params.cursor = cursor;
+
+      const result = await this.request({
+        endpoint: '/v5/order/history',
+        params,
+      });
+
+      const list = result.list || [];
+      allItems.push(...list);
+
+      cursor = result.nextPageCursor || null;
+      pageCount++;
+    } while (cursor && pageCount < maxPages);
+
+    return allItems.map((o) => ({
+      orderId: o.orderId,
+      symbol: o.symbol,
+      side: o.side,
+      orderType: o.orderType || '',
+      stopOrderType: o.stopOrderType || '',
+      orderStatus: o.orderStatus || '',
+      price: parseFloat(o.price || '0') || 0,
+      avgPrice: parseFloat(o.avgPrice || '0') || 0,
+      triggerPrice: parseFloat(o.triggerPrice || '0') || 0,
+      stopLoss: parseFloat(o.stopLoss || '0') || 0,
+      takeProfit: parseFloat(o.takeProfit || '0') || 0,
+      reduceOnly: Boolean(o.reduceOnly),
+      createdTime: parseInt(o.createdTime || '0', 10),
+      updatedTime: parseInt(o.updatedTime || '0', 10),
+    }));
+  },
+
+  /**
+   * Retrieves account transaction log (/v5/account/transaction-log) for exact funding & settlement fees
+   */
+  async getTransactionLog({ accountType = 'UNIFIED', category = 'linear', startTime, endTime, limit = 50 }) {
+    if (startTime && endTime && Number(endTime) - Number(startTime) > MAX_CHUNK_MS) {
+      const windows = create7DayWindows(startTime, endTime);
+      const allLogs = [];
+      const seenIds = new Set();
+
+      for (const win of windows) {
+        try {
+          const chunk = await this._fetchTransactionLogWindow({
+            accountType,
+            category,
+            startTime: win.startTime,
+            endTime: win.endTime,
+            limit: 50,
+          });
+          for (const log of chunk) {
+            const key = log.id || `${log.symbol}_${log.transactionTime}_${log.type}`;
+            if (!seenIds.has(key)) {
+              seenIds.add(key);
+              allLogs.push(log);
+            }
+          }
+        } catch (err) {
+          console.warn(`[BybitService] Transaction log chunk error [${win.startTime}-${win.endTime}]:`, err.message);
+        }
+        await new Promise((r) => setTimeout(r, 60));
+      }
+      return allLogs;
+    }
+
+    return this._fetchTransactionLogWindow({ accountType, category, startTime, endTime, limit });
+  },
+
+  async _fetchTransactionLogWindow({ accountType = 'UNIFIED', category = 'linear', startTime, endTime, limit = 50 }) {
+    const allItems = [];
+    let cursor = null;
+    let pageCount = 0;
+    const maxPages = 20;
+
+    do {
+      const params = {
+        accountType,
+        category,
+        limit: Math.min(limit, 50),
+      };
+      if (startTime) params.startTime = startTime;
+      if (endTime) params.endTime = endTime;
+      if (cursor) params.cursor = cursor;
+
+      const result = await this.request({
+        endpoint: '/v5/account/transaction-log',
+        params,
+      });
+
+      const list = result.list || [];
+      allItems.push(...list);
+
+      cursor = result.nextPageCursor || null;
+      pageCount++;
+    } while (cursor && pageCount < maxPages);
+
+    return allItems.map((l) => ({
+      id: l.id,
+      symbol: l.symbol,
+      type: String(l.type || '').toUpperCase(),
+      side: l.side,
+      funding: parseFloat(l.funding || '0') || 0,
+      fee: parseFloat(l.fee || '0') || 0,
+      cashFlow: parseFloat(l.cashFlow || '0') || 0,
+      tradeId: l.tradeId || '',
+      orderId: l.orderId || '',
+      transactionTime: parseInt(l.transactionTime || '0', 10),
+    }));
+  },
+
+  /**
+   * Enriches closed positions by correlating /v5/execution/list, /v5/order/history,
+   * and /v5/account/transaction-log so openFee, closeFee, fundingFee, orderType, SL, and TP are exact.
+   */
+  _enrichClosedPositions({
+    positions = [],
+    executions = [],
+    orderHistory = [],
+    transactionLogs = [],
+    resolvedTradeMode = '',
+  }) {
+    // Only actual Trade executions represent position opens/closes (never 8h Funding settlements)
+    const tradeExecutions = executions.filter((e) => !e.execType || e.execType === 'Trade');
+
+    // Walk chronologically per (symbol, side) so a trade never steals an earlier trade's opening fill
+    const sortedPositions = [...positions].sort((a, b) => (a.closedTime || 0) - (b.closedTime || 0));
+    const prevBySymbolSide = new Map();
+    const enrichedById = new Map();
+
+    for (const pos of sortedPositions) {
+      const closingExecs = tradeExecutions.filter(
+        (exec) =>
+          exec.orderId === pos.id ||
+          (exec.symbol === pos.symbol &&
+            exec.closedSize > 0 &&
+            Math.abs(exec.execTime - pos.closedTime) < 10000)
+      );
+
+      const entrySide = pos.side === 'LONG' ? 'Buy' : 'Sell';
+      const symSideKey = `${pos.symbol}_${pos.side}`;
+      const prevState = prevBySymbolSide.get(symSideKey) || null;
+      const prevClosedTime = prevState ? prevState.closedTime : 0;
+
+      // Prefer an actual Trade opening fill strictly after the previous close on this symbol/side
+      const openingFillAfterPrev = tradeExecutions
+        .filter(
+          (exec) =>
+            exec.symbol === pos.symbol &&
+            exec.side === entrySide &&
+            exec.closedSize === 0 &&
+            exec.execTime > prevClosedTime &&
+            exec.execTime <= pos.closedTime
+        )
+        .sort((a, b) => b.execTime - a.execTime)[0];
+
+      // Also check orderHistory for an opening Filled order after prevClosedTime (fallback if execution/list didn't include it)
+      const openingOrderAfterPrev = openingFillAfterPrev
+        ? orderHistory.find((o) => o.orderId === openingFillAfterPrev.orderId) || null
+        : orderHistory
+            .filter(
+              (o) =>
+                o.symbol === pos.symbol &&
+                o.side === entrySide &&
+                !o.reduceOnly &&
+                o.orderStatus === 'Filled' &&
+                o.updatedTime > prevClosedTime &&
+                o.updatedTime <= pos.closedTime
+            )
+            .sort((a, b) => b.updatedTime - a.updatedTime)[0] || null;
+
+      // If no new opening fill occurred after prevClosedTime, only reuse prevState.openTime for a partial close (same entryPrice)
+      const isPartialCloseSameEntry =
+        !openingFillAfterPrev &&
+        !openingOrderAfterPrev &&
+        prevState?.openTime &&
+        prevState.entryPrice > 0 &&
+        pos.entryPrice > 0 &&
+        Math.abs(pos.entryPrice - prevState.entryPrice) / prevState.entryPrice <= 0.0001;
+
+      const openTime =
+        openingFillAfterPrev?.execTime ??
+        (openingOrderAfterPrev?.updatedTime > 0 ? openingOrderAfterPrev.updatedTime : null) ??
+        (isPartialCloseSameEntry ? prevState.openTime : null);
+
+      prevBySymbolSide.set(symSideKey, {
+        closedTime: pos.closedTime,
+        openTime,
+        entryPrice: pos.entryPrice,
+      });
+
+      const openingExecs = openingFillAfterPrev
+        ? tradeExecutions.filter((exec) => exec.orderId === openingFillAfterPrev.orderId)
+        : [];
+      const totalOpenQty = openingExecs.reduce((sum, e) => sum + Math.abs(e.execQty), 0);
+      const rawOpenFee = openingExecs.reduce((sum, e) => sum + Math.abs(e.execFee), 0);
+      const openFeeRatio =
+        totalOpenQty > 0 && pos.qty > 0 && totalOpenQty > pos.qty
+          ? pos.qty / totalOpenQty
+          : 1;
+      const execOpenFee = Number((rawOpenFee * openFeeRatio).toFixed(4));
+      const execCloseFee = Number(
+        closingExecs.reduce((sum, e) => sum + Math.abs(e.execFee), 0).toFixed(4)
+      );
+      const openFee = pos.openFee > 0 ? Number(pos.openFee.toFixed(4)) : execOpenFee;
+      const closeFee = pos.closeFee > 0 ? Number(pos.closeFee.toFixed(4)) : execCloseFee;
+      const totalFees = Number((openFee + closeFee).toFixed(4));
+
+      // Correlate order history for exact orderType, stopLoss, and takeProfit
+      const closingOrder = orderHistory.find((o) => o.orderId === pos.id) || null;
+      const openingOrder = openingOrderAfterPrev;
+
+      const windowStart = (openTime || pos.closedTime - 86400000) - 5000;
+      const windowEnd = pos.closedTime + 5000;
+      const symbolOrdersInWindow = orderHistory.filter(
+        (o) => o.symbol === pos.symbol && o.updatedTime >= windowStart && o.updatedTime <= windowEnd
+      );
+
+      const slOrder = symbolOrdersInWindow.find(
+        (o) =>
+          o.triggerPrice > 0 &&
+          (o.stopOrderType.includes('StopLoss') || o.stopOrderType === 'TrailingStop')
+      );
+      const tpOrder = symbolOrdersInWindow.find(
+        (o) => o.triggerPrice > 0 && o.stopOrderType.includes('TakeProfit')
+      );
+
+      const cachedProt = liveProtectionCache.get(`${pos.symbol}_${pos.side}`);
+      const resolvedStopLoss =
+        (openingOrder?.stopLoss > 0 ? openingOrder.stopLoss : null) ??
+        (closingOrder?.stopOrderType?.includes('StopLoss') && closingOrder.triggerPrice > 0
+          ? closingOrder.triggerPrice
+          : null) ??
+        slOrder?.triggerPrice ??
+        pos.stopLoss ??
+        cachedProt?.stopLoss ??
+        null;
+
+      const resolvedTakeProfit =
+        (openingOrder?.takeProfit > 0 ? openingOrder.takeProfit : null) ??
+        (closingOrder?.stopOrderType?.includes('TakeProfit') && closingOrder.triggerPrice > 0
+          ? closingOrder.triggerPrice
+          : null) ??
+        tpOrder?.triggerPrice ??
+        pos.target ??
+        pos.takeProfit ??
+        cachedProt?.takeProfit ??
+        null;
+
+      const resolvedOrderType =
+        openingOrder?.orderType || closingOrder?.orderType || pos.orderType || 'Market';
+
+      // Correlate funding fees from /v5/account/transaction-log
+      const fundingLogs = transactionLogs.filter(
+        (l) =>
+          l.symbol === pos.symbol &&
+          (l.type === 'SETTLEMENT' || l.type === 'FUNDING') &&
+          l.transactionTime >= (openTime || pos.closedTime - 86400000) &&
+          l.transactionTime <= pos.closedTime + 5000
+      );
+      const fundingFee = Number(
+        fundingLogs.reduce((sum, l) => sum + (l.funding || l.cashFlow || 0), 0).toFixed(4)
+      );
+
+      // Bybit's closedPnl already includes opening, closing, and funding fees
+      const netPnL = Number(pos.closedPnl.toFixed(2));
+      const enriched = {
+        ...pos,
+        tradeMode: pos.tradeMode || resolvedTradeMode || undefined,
+        orderType: resolvedOrderType,
+        openTime,
+        stopLoss: resolvedStopLoss,
+        target: resolvedTakeProfit,
+        openFee,
+        closeFee,
+        fundingFee,
+        fee: totalFees,
+        netPnL,
+        isWin: netPnL > 0,
+        isLoss: netPnL < 0,
+        isBreakeven: netPnL === 0,
+        enrichedV2: true,
+        repairedOpenTimeV2: true,
+      };
+      enrichedById.set(pos.id || `${pos.symbol}_${pos.closedTime}`, enriched);
+    }
+
+    return positions.map(
+      (pos) => enrichedById.get(pos.id || `${pos.symbol}_${pos.closedTime}`) || pos
+    );
   },
 
   /**
@@ -539,44 +889,20 @@ export const bybitService = {
         });
 
         if (closedPositions.length > 0) {
-          // Fetch trade executions for fee deduction
-          let executions = [];
-          try {
-            executions = await this.getExecutions({
-              category,
-              startTime: startOfDay,
-              endTime: endOfDay,
-              limit: 100,
-            });
-          } catch (e) {
-            console.warn('[BybitService] Executions fetch warning:', e.message);
-          }
+          const [executions, orderHistory, transactionLogs] = await Promise.all([
+            this.getExecutions({ category, startTime: startOfDay, endTime: endOfDay, limit: 100 }).catch(() => []),
+            this.getOrderHistory({ category, startTime: startOfDay, endTime: endOfDay, limit: 50 }).catch(() => []),
+            this.getTransactionLog({ category, startTime: startOfDay, endTime: endOfDay, limit: 50 }).catch(() => []),
+          ]);
 
-          liveTrades = closedPositions.map((pos) => {
-            const matchingExecs = executions.filter(
-              (exec) =>
-                exec.orderId === pos.id ||
-                (exec.symbol === pos.symbol && Math.abs(exec.execTime - pos.closedTime) < 10000)
-            );
-
-            const totalFees = matchingExecs.reduce((sum, e) => sum + Math.abs(e.execFee), 0);
-            // Bybit's closedPnl already includes opening, closing, and funding fees
-            const netPnL = Number(pos.closedPnl.toFixed(2));
-            const cachedProt = liveProtectionCache.get(`${pos.symbol}_${pos.side}`);
-
-            return {
-              ...pos,
-              stopLoss: pos.stopLoss ?? cachedProt?.stopLoss ?? null,
-              target: pos.target ?? pos.takeProfit ?? cachedProt?.takeProfit ?? null,
-              fee: Number(totalFees.toFixed(4)),
-              netPnL,
-              isWin: netPnL > 0,
-              isLoss: netPnL < 0,
-              isBreakeven: netPnL === 0,
-            };
+          liveTrades = this._enrichClosedPositions({
+            positions: closedPositions,
+            executions,
+            orderHistory,
+            transactionLogs,
           });
 
-          // Auto-archive fetched live trades so they are never lost even after 6 months
+          // Auto-archive fetched live trades so they are never lost even after 7 days on Demo
           this.archiveTrades(liveTrades);
         }
       }
@@ -616,23 +942,67 @@ export const bybitService = {
         .where(isNotNull(trades.externalId));
 
       if (rows.length > 0) {
-        archiveCache = rows.map((r) => ({
-          ...(r.metadata && typeof r.metadata === 'object' ? r.metadata : {}),
-          id: r.externalId,
-          patternId: r.patternId || r.metadata?.patternId || null,
-          symbol: r.symbol,
-          side: r.direction,
-          dateClosed: r.dateClosed,
-          entryPrice: Number(r.entry),
-          exitPrice: Number(r.exit),
-          qty: Number(r.quantity),
-          fee: Number(r.fees),
-          stopLoss: r.stopLoss != null ? Number(r.stopLoss) : r.metadata?.stopLoss ?? null,
-          target: r.target != null ? Number(r.target) : r.metadata?.target ?? null,
-          netPnL: Number(r.netPnL),
-          source: r.source || 'bybit_archive',
-        }));
+        const repairedChanges = [];
+        archiveCache = rows.map((r) => {
+          const base = {
+            ...(r.metadata && typeof r.metadata === 'object' ? r.metadata : {}),
+            id: r.externalId,
+            patternId: r.patternId || r.metadata?.patternId || null,
+            symbol: r.symbol,
+            side: r.direction,
+            dateClosed: r.dateClosed,
+            entryPrice: Number(r.entry),
+            exitPrice: Number(r.exit),
+            qty: Number(r.quantity),
+            fee: Number(r.fees),
+            stopLoss: r.stopLoss != null ? Number(r.stopLoss) : r.metadata?.stopLoss ?? null,
+            target: r.target != null ? Number(r.target) : r.metadata?.target ?? null,
+            netPnL: Number(r.netPnL),
+            source: r.source || 'bybit_archive',
+          };
+          if (base.rawBybit && !base.repairedSideFeeV1) {
+            const raw = base.rawBybit;
+            const fixedSide = String(raw.side || '').toLowerCase() === 'sell' ? 'LONG' : 'SHORT';
+            const fixedOpenFee = Math.abs(parseFloat(raw.openFee || '0')) || 0;
+            const fixedCloseFee = Math.abs(parseFloat(raw.closeFee || '0')) || 0;
+            const fixedFee =
+              fixedOpenFee + fixedCloseFee > 0
+                ? Number((fixedOpenFee + fixedCloseFee).toFixed(4))
+                : base.fee;
+            const entryNum = parseFloat(raw.avgEntryPrice || raw.orderPrice || '0') || base.entryPrice;
+            const exitNum = parseFloat(raw.avgExitPrice || '0') || base.exitPrice;
+            const qtyNum = parseFloat(raw.closedSize || raw.qty || '0') || base.qty;
+            const levNum = parseFloat(raw.leverage || '1') || base.leverage || 1;
+            const closedPnlNum = parseFloat(raw.closedPnl ?? base.closedPnl ?? 0);
+            const margin = levNum > 0 ? (entryNum * qtyNum) / levNum : entryNum * qtyNum;
+            const fixedRoi = margin > 0 ? Number(((closedPnlNum / margin) * 100).toFixed(2)) : base.roi;
+            const repaired = {
+              ...base,
+              side: fixedSide,
+              entryPrice: entryNum,
+              exitPrice: exitNum,
+              qty: qtyNum,
+              leverage: levNum,
+              closedPnl: closedPnlNum,
+              netPnL: Number(closedPnlNum.toFixed(2)),
+              roi: fixedRoi,
+              openFee: Number(fixedOpenFee.toFixed(4)),
+              closeFee: Number(fixedCloseFee.toFixed(4)),
+              fee: fixedFee,
+              orderType: raw.orderType || base.orderType || 'Market',
+              repairedSideFeeV1: true,
+            };
+            repairedChanges.push(repaired);
+            return repaired;
+          }
+          return base;
+        });
         archiveLoadedFromDb = true;
+        if (repairedChanges.length > 0) {
+          await this.upsertArchiveToDb(repairedChanges).catch((err) => {
+            console.warn('[BybitService] Failed to persist repaired trades to DB:', err.message);
+          });
+        }
         try {
           fs.writeFileSync(ARCHIVE_FILE, JSON.stringify(archiveCache, null, 2), 'utf8');
         } catch { }
@@ -696,6 +1066,7 @@ export const bybitService = {
         .onConflictDoUpdate({
           target: trades.externalId,
           set: {
+            direction: sql`excluded.direction`,
             entry: sql`excluded.entry`,
             exit: sql`excluded.exit`,
             quantity: sql`excluded.quantity`,
@@ -764,17 +1135,52 @@ export const bybitService = {
       } else {
         const prev = tradeMap.get(key);
         const updates = {};
-        if (!prev.openTime && t.openTime && t.openTime < (prev.closedTime || t.closedTime)) {
+        if (!prev.repairedSideFeeV1 && t.repairedSideFeeV1) {
+          if (t.side && t.side !== prev.side) updates.side = t.side;
+          if (t.openFee != null) updates.openFee = t.openFee;
+          if (t.closeFee != null) updates.closeFee = t.closeFee;
+          if (t.fee > 0 && t.fee !== prev.fee) updates.fee = t.fee;
+          updates.repairedSideFeeV1 = true;
+        }
+        if (!prev.repairedOpenTimeV2 && t.repairedOpenTimeV2) {
+          const validOpenTime =
+            t.openTime && t.openTime < (prev.closedTime || t.closedTime) ? t.openTime : null;
+          if (validOpenTime !== prev.openTime) {
+            updates.openTime = validOpenTime;
+          }
+          updates.repairedOpenTimeV2 = true;
+        } else if (!prev.openTime && t.openTime && t.openTime < (prev.closedTime || t.closedTime)) {
           updates.openTime = t.openTime;
         }
         if (!prev.tradeMode && t.tradeMode) {
           updates.tradeMode = t.tradeMode;
+        }
+        if (!prev.orderType && t.orderType) {
+          updates.orderType = t.orderType;
         }
         if (prev.stopLoss == null && t.stopLoss != null) {
           updates.stopLoss = t.stopLoss;
         }
         if (prev.target == null && t.target != null) {
           updates.target = t.target;
+        }
+        if (prev.openFee == null && t.openFee != null) {
+          updates.openFee = t.openFee;
+        }
+        if (prev.closeFee == null && t.closeFee != null) {
+          updates.closeFee = t.closeFee;
+        }
+        if (prev.fundingFee == null && t.fundingFee != null) {
+          updates.fundingFee = t.fundingFee;
+        }
+        if ((!prev.fee || prev.fee === 0) && t.fee > 0) {
+          updates.fee = t.fee;
+        }
+        if (!prev.enrichedV2 && t.enrichedV2) {
+          updates.enrichedV2 = true;
+        }
+        if (!prev.repairedOpenTimeV2 && t.repairedOpenTimeV2) {
+          updates.repairedOpenTimeV2 = true;
         }
         if (Object.keys(updates).length > 0) {
           const merged = { ...prev, ...updates };
@@ -838,7 +1244,7 @@ export const bybitService = {
     const hasNewOrNeedsBackfill = positions.some((pos) => {
       const key = pos.id || `${pos.symbol}_${pos.closedTime || pos.dateClosed}`;
       const prev = existingMap.get(key);
-      return !prev || !prev.openTime || !prev.tradeMode;
+      return !prev || !prev.tradeMode || !prev.enrichedV2 || !prev.repairedOpenTimeV2;
     });
 
     if (!hasNewOrNeedsBackfill) {
@@ -850,23 +1256,24 @@ export const bybitService = {
       };
     }
 
-    // 2. Fetch executions for accurate commission fees & account marginMode (only when new trades exist or backfill needed)
+    // 2. Fetch executions, order history, transaction log, and account info in parallel
     let executions = [];
+    let orderHistory = [];
+    let transactionLogs = [];
     let accountMarginMode = '';
     try {
-      const [execs, accountInfo] = await Promise.all([
-        this.getExecutions({
-          category,
-          startTime,
-          endTime,
-          limit: 100,
-        }),
+      const [execs, orders, txLogs, accountInfo] = await Promise.all([
+        this.getExecutions({ category, startTime, endTime, limit: 100 }).catch(() => []),
+        this.getOrderHistory({ category, startTime, endTime, limit: 50 }).catch(() => []),
+        this.getTransactionLog({ category, startTime, endTime, limit: 50 }).catch(() => []),
         this.request({ endpoint: '/v5/account/info', params: {} }).catch(() => null),
       ]);
       executions = execs;
+      orderHistory = orders;
+      transactionLogs = txLogs;
       accountMarginMode = String(accountInfo?.marginMode || '').toUpperCase();
     } catch (e) {
-      console.warn('[BybitService] Executions fetch error:', e.message);
+      console.warn('[BybitService] Enrichment fetch error:', e.message);
     }
 
     const resolvedTradeMode =
@@ -876,40 +1283,13 @@ export const bybitService = {
           ? 'Portfolio'
           : 'Cross';
 
-    // 3. Correlate fees & real opening execution time
-    const normalized = positions.map((pos) => {
-      const matchingExecs = executions.filter(
-        (exec) =>
-          exec.orderId === pos.id ||
-          (exec.symbol === pos.symbol && Math.abs(exec.execTime - pos.closedTime) < 10000)
-      );
-      const entrySide = pos.side === 'LONG' ? 'Buy' : 'Sell';
-      const openingFill = executions
-        .filter(
-          (exec) =>
-            exec.symbol === pos.symbol &&
-            exec.side === entrySide &&
-            exec.closedSize === 0 &&
-            exec.execTime <= pos.closedTime
-        )
-        .sort((a, b) => b.execTime - a.execTime)[0];
-
-      const totalFees = matchingExecs.reduce((sum, e) => sum + Math.abs(e.execFee), 0);
-      // Bybit's closedPnl already includes opening, closing, and funding fees
-      const netPnL = Number(pos.closedPnl.toFixed(2));
-      const cachedProt = liveProtectionCache.get(`${pos.symbol}_${pos.side}`);
-      return {
-        ...pos,
-        tradeMode: pos.tradeMode || resolvedTradeMode,
-        openTime: openingFill ? openingFill.execTime : pos.openTime || null,
-        stopLoss: pos.stopLoss ?? cachedProt?.stopLoss ?? null,
-        target: pos.target ?? pos.takeProfit ?? cachedProt?.takeProfit ?? null,
-        fee: Number(totalFees.toFixed(4)),
-        netPnL,
-        isWin: netPnL > 0,
-        isLoss: netPnL < 0,
-        isBreakeven: netPnL === 0,
-      };
+    // 3. Correlate all 4 endpoints
+    const normalized = this._enrichClosedPositions({
+      positions,
+      executions,
+      orderHistory,
+      transactionLogs,
+      resolvedTradeMode,
     });
 
     // 4. Archive into permanent storage
