@@ -2,7 +2,6 @@ import React, { useMemo, useRef, useState } from 'react';
 import {
   ResponsiveContainer,
   ComposedChart,
-  BarChart,
   Bar,
   Area,
   Cell,
@@ -13,36 +12,29 @@ import {
   ReferenceLine,
 } from 'recharts';
 import { formatCurrency, formatDate } from '@/utils/formatters';
-import { calculateStrategyEdge } from '@/utils/calculations';
+import { calculatePerformanceMetrics, calculateStrategyEdge } from '@/utils/calculations';
 import {
   Trophy,
   Activity,
-  ArrowLeftRight,
   ChevronLeft,
   ChevronRight,
-  Layers,
   Coins,
   ZoomIn,
   ZoomOut,
   RotateCcw,
 } from 'lucide-react';
 import { Dropdown } from '@/components/ui/Dropdown';
+import { AnalyticsCard, AnalyticsCardHeader } from '@/components/ui/KpiCards';
+import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { PermanentArchiveCard } from './PermanentArchiveCard';
 import { AnalyticsInsights } from './AnalyticsInsights';
 import { ChartCardSkeleton, TableCardSkeleton } from '@/components/ui/Skeleton';
 
 export function AnalyticsView({ trades = [], patterns = [], isLoading = false, headerExtra = null }) {
   const [selectedSymbol, setSelectedSymbol] = useState('ALL');
+  const [equityRange, setEquityRange] = useState('ALL');
   const [zoomState, setZoomState] = useState({ key: '', start: 0, count: null });
-  const strategyTableRef = useRef(null);
   const dragStartRef = useRef(null);
-
-  const scrollHorizontally = (ref, step = 240) => {
-    const el = ref.current;
-    if (!el) return;
-    const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 16;
-    el.scrollTo({ left: atEnd ? 0 : el.scrollLeft + step, behavior: 'smooth' });
-  };
 
   const symbolOptions = useMemo(() => {
     const counts = new Map();
@@ -71,7 +63,17 @@ export function AnalyticsView({ trades = [], patterns = [], isLoading = false, h
   const chartData = useMemo(() => {
     if (!activeTrades || activeTrades.length === 0) return [];
 
-    const sorted = [...activeTrades].sort((a, b) => {
+    let rangeTrades = activeTrades;
+    if (equityRange !== 'ALL') {
+      const days = equityRange === '1M' ? 30 : 90;
+      const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
+      rangeTrades = activeTrades.filter((t) => {
+        const ts = Number(t.closedTime || (t.dateClosed ? new Date(`${t.dateClosed}T12:00:00Z`).getTime() : 0));
+        return ts >= cutoff;
+      });
+    }
+
+    const sorted = [...rangeTrades].sort((a, b) => {
       const dateDiff = new Date(a.dateClosed) - new Date(b.dateClosed);
       if (dateDiff !== 0) return dateDiff;
       const timeA = a.closedTime || a.createdAt || '';
@@ -90,7 +92,7 @@ export function AnalyticsView({ trades = [], patterns = [], isLoading = false, h
         cumulativePnL: Number(runningTotal.toFixed(2)),
       };
     });
-  }, [activeTrades]);
+  }, [activeTrades, equityRange]);
 
   const totalPts = chartData.length;
   const filterKey = `${selectedSymbol}-${totalPts}`;
@@ -155,21 +157,303 @@ export function AnalyticsView({ trades = [], patterns = [], isLoading = false, h
     }).sort((a, b) => b.netPnL - a.netPnL); // Rank from highest to lowest Net PnL
   }, [patterns, activeTrades]);
 
-  // Strategy Comparison Bar Chart Data
-  const strategyChartData = useMemo(() => {
-    return strategyLeaderboard
-      .filter((item) => item.totalTrades > 0)
-      .map((item) => ({
-        name: item.pattern.name,
-        netPnL: item.netPnL,
-        winRate: Number(item.winRate.toFixed(1)),
-        trades: item.totalTrades,
-      }));
-  }, [strategyLeaderboard]);
+  const activeMetrics = useMemo(() => calculatePerformanceMetrics(activeTrades), [activeTrades]);
+
+  const peakEquity = useMemo(
+    () => chartData.reduce((mx, d) => (d.cumulativePnL > mx ? d.cumulativePnL : mx), 0),
+    [chartData]
+  );
+
+  const cumulativeCard = isLoading ? (
+    <ChartCardSkeleton showStats={false} />
+  ) : (
+    <AnalyticsCard aria-label="Cumulative P&L and Trade Trajectory" className="relative overflow-hidden h-full">
+      <div className="pointer-events-none absolute -top-20 -right-20 w-64 h-64 rounded-full bg-profit/10 blur-3xl" aria-hidden="true" />
+
+      <div className="relative space-y-4">
+        <AnalyticsCardHeader
+          icon={Activity}
+          iconClassName="bg-[#ECFDF5] dark:bg-[#064E3B] text-[#065F46] dark:text-[#A7F3D0]"
+          title="Cumulative P&L"
+          subtitle={`${selectedSymbol === 'ALL' ? 'All Coins' : selectedSymbol} · ${totalPts} trades plotted`}
+          right={
+            <div className="flex items-center gap-2">
+              <div className="inline-flex items-center p-1 rounded-full bg-[#F2F2EE] dark:bg-[#222226] border border-[#D6D6D0] dark:border-[#27272A]">
+                {['1M', '3M', 'ALL'].map((rng) => (
+                  <button
+                    key={rng}
+                    type="button"
+                    onClick={() => {
+                      setEquityRange(rng);
+                      setZoomState({ key: '', start: 0, count: null });
+                    }}
+                    className={`px-3 py-1 rounded-full font-mono text-[11px] font-medium transition-colors cursor-pointer ${
+                      equityRange === rng
+                        ? 'bg-[#0A0A0A] dark:bg-[#F4F4F5] text-white dark:text-[#0A0A0A]'
+                        : 'text-[#5C5C58] dark:text-[#A1A1AA] hover:text-[#0A0A0A] dark:hover:text-white'
+                    }`}
+                  >
+                    {rng}
+                  </button>
+                ))}
+              </div>
+              {chartData.length > 0 && (
+                <div className="hidden sm:inline-flex items-center gap-0.5 p-0.5 rounded-full border border-[#D6D6D0] dark:border-[#27272A] bg-[#F7F7F5] dark:bg-[#141416]">
+                  {isZoomed && (
+                    <button
+                      type="button"
+                      onClick={() => handlePan(-1)}
+                      disabled={visibleStart <= 0}
+                      aria-label="Pan chart left"
+                      className="w-6 h-6 rounded-full inline-flex items-center justify-center text-foreground hover:bg-muted disabled:opacity-35 cursor-pointer"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleZoomOut}
+                    disabled={!isZoomed}
+                    aria-label="Zoom out chart"
+                    className="w-6 h-6 rounded-full inline-flex items-center justify-center text-foreground hover:bg-muted disabled:opacity-35 cursor-pointer"
+                  >
+                    <ZoomOut className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleZoomIn}
+                    disabled={totalPts <= 6 || visibleCount <= 6}
+                    aria-label="Zoom in chart"
+                    className="w-6 h-6 rounded-full inline-flex items-center justify-center text-foreground hover:bg-muted disabled:opacity-35 cursor-pointer"
+                  >
+                    <ZoomIn className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                  {isZoomed && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handlePan(1)}
+                        disabled={visibleStart >= maxStart}
+                        aria-label="Pan chart right"
+                        className="w-6 h-6 rounded-full inline-flex items-center justify-center text-foreground hover:bg-muted disabled:opacity-35 cursor-pointer"
+                      >
+                        <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setZoomState({ key: filterKey, start: 0, count: null })}
+                        aria-label="Reset chart zoom"
+                        className="w-6 h-6 rounded-full inline-flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer"
+                      >
+                        <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          }
+        />
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <span className={`text-[28px] sm:text-[32px] leading-[34px] sm:leading-[38px] font-semibold tracking-[-0.02em] tabular-nums ${activeMetrics.netPnL >= 0 ? 'text-[#0A0A0A] dark:text-[#F4F4F5]' : 'text-[#B91C1C] dark:text-loss'}`}>
+              <AnimatedNumber value={activeMetrics.netPnL} formatter={formatCurrency} duration={550} />
+            </span>
+            {activeTrades.length > 0 && (
+              <span className="font-mono text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-[#ECFDF5] dark:bg-[#064E3B] text-[#065F46] dark:text-[#A7F3D0] tabular-nums">
+                {`${activeMetrics.winRate.toFixed(0)}% WR`}
+              </span>
+            )}
+          </div>
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F7F7F5] dark:bg-[#141416] border border-[#D6D6D0] dark:border-[#27272A]">
+            <span className="w-1.5 h-1.5 rounded-full bg-profit shrink-0" aria-hidden="true" />
+            <span className="font-mono text-[11px] text-[#5C5C58] dark:text-[#A1A1AA] tabular-nums">
+              Peak {formatCurrency(peakEquity)} · Max DD {formatCurrency(-activeMetrics.maxDrawdown)}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div
+        onWheel={(e) => {
+          if (e.ctrlKey || e.metaKey) {
+            e.preventDefault();
+            if (e.deltaY < 0) handleZoomIn();
+            else handleZoomOut();
+          }
+        }}
+        onPointerDown={(e) => {
+          if (!isZoomed) return;
+          dragStartRef.current = { x: e.clientX, start: visibleStart };
+        }}
+        onPointerMove={(e) => {
+          if (!dragStartRef.current || !isZoomed) return;
+          const dx = e.clientX - dragStartRef.current.x;
+          const shift = Math.round(-dx / 18);
+          if (shift !== 0) {
+            const nextStart = Math.max(0, Math.min(maxStart, dragStartRef.current.start + shift));
+            setZoomState({ key: filterKey, start: nextStart, count: visibleCount });
+          }
+        }}
+        onPointerUp={() => { dragStartRef.current = null; }}
+        onPointerLeave={() => { dragStartRef.current = null; }}
+        className={`relative h-56 sm:h-64 w-full touch-pan-y select-none ${isZoomed ? 'cursor-grab active:cursor-grabbing' : ''}`}
+      >
+        {visibleChartData.length > 0 ? (
+          <ResponsiveContainer width="100%" height="100%">
+            <ComposedChart data={visibleChartData} margin={{ top: 22, right: 16, left: 0, bottom: 4 }} barCategoryGap="22%">
+              <defs>
+                <linearGradient id="analyticsEquityGradient" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#10B981" stopOpacity={0.26} />
+                  <stop offset="75%" stopColor="#10B981" stopOpacity={0.05} />
+                  <stop offset="100%" stopColor="#10B981" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="3 4" stroke="var(--border)" strokeOpacity={0.65} vertical={false} />
+              <XAxis dataKey="date" minTickGap={24} tickMargin={6} axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 10 }} />
+              <YAxis
+                width={48}
+                padding={{ top: 14, bottom: 10 }}
+                axisLine={false}
+                tickLine={false}
+                tick={{ fill: 'var(--muted-foreground)', fontSize: 10 }}
+                tickFormatter={(v) =>
+                  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 }).format(v)
+                }
+              />
+              <Tooltip
+                content={({ active, payload }) => {
+                  if (active && payload && payload.length) {
+                    const data = payload[0].payload;
+                    return (
+                      <div className="bg-popover p-3 rounded-md text-xs space-y-1 font-sans border border-border text-popover-foreground shadow-popover">
+                        <p className="text-sm font-semibold text-foreground">{data.date} — {data.symbol}</p>
+                        <p className={data.netPnL >= 0 ? 'text-profit-text tabular-nums font-medium' : 'text-loss-text tabular-nums font-medium'}>
+                          Trade: {formatCurrency(data.netPnL)}
+                        </p>
+                        <p className="text-foreground tabular-nums font-semibold">
+                          Cumulative: {formatCurrency(data.cumulativePnL)}
+                        </p>
+                      </div>
+                    );
+                  }
+                  return null;
+                }}
+              />
+              <ReferenceLine y={0} stroke="var(--border)" />
+              {peakEquity > 0 && (
+                <ReferenceLine
+                  y={peakEquity}
+                  stroke="#10B981"
+                  strokeOpacity={0.35}
+                  strokeDasharray="4 4"
+                  label={{
+                    value: `ATH ${new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 }).format(peakEquity)}`,
+                    position: 'insideTopLeft',
+                    fill: '#10B981',
+                    fontSize: 9,
+                    fontWeight: 600,
+                  }}
+                />
+              )}
+              <Bar dataKey="netPnL" maxBarSize={14} radius={[4, 4, 4, 4]} isAnimationActive={true} animationDuration={650} animationEasing="ease-out">
+                {visibleChartData.map((entry, index) => (
+                  <Cell
+                    key={`cell-${index}`}
+                    fill={(entry.netPnL || 0) >= 0 ? 'rgba(16, 185, 129, 0.25)' : 'rgba(239, 68, 68, 0.25)'}
+                  />
+                ))}
+              </Bar>
+              <Area
+                type="monotone"
+                dataKey="cumulativePnL"
+                baseValue={0}
+                stroke="#10B981"
+                strokeWidth={2.6}
+                fill="url(#analyticsEquityGradient)"
+                dot={(props) => {
+                  const { cx, cy, index, payload } = props;
+                  if (index !== visibleChartData.length - 1 || cx == null || cy == null) return null;
+                  const label = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(payload?.cumulativePnL || 0);
+                  return (
+                    <g key={`end-dot-${index}`}>
+                      <circle cx={cx} cy={cy} r={8} fill="#10B981" fillOpacity={0.18} />
+                      <circle cx={cx} cy={cy} r={4} fill="#10B981" stroke="var(--card)" strokeWidth={1.5} />
+                      <rect x={Math.max(4, cx - 44)} y={Math.max(2, cy - 26)} width="56" height="18" rx="9" fill="#18181B" />
+                      <text x={Math.max(32, cx - 16)} y={Math.max(14, cy - 14)} textAnchor="middle" fill="#FFFFFF" fontSize="9" fontWeight="600" fontFamily="JetBrains Mono, monospace">
+                        {label}
+                      </text>
+                    </g>
+                  );
+                }}
+                isAnimationActive={true}
+                animationDuration={750}
+                animationEasing="ease-out"
+              />
+            </ComposedChart>
+          </ResponsiveContainer>
+        ) : (
+          <div className="h-full flex flex-col items-center justify-center text-center p-6">
+            <Activity className="w-7 h-7 text-muted-foreground mb-2 opacity-40" />
+            <p className="text-sm font-semibold text-foreground">No Trades to Chart Yet</p>
+          </div>
+        )}
+      </div>
+
+      {/* 4 Tactile Bento Stat Mini-Tiles with Inline Pills */}
+      <footer className="relative grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div className="rounded-xl bg-[#F7F7F5] dark:bg-[#141416] px-3 py-2.5 flex flex-col gap-1 min-w-0">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[11px] font-semibold text-[#5C5C58] dark:text-[#A1A1AA] uppercase truncate">Win Rate</span>
+            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-full bg-[#ECFDF5] dark:bg-[#064E3B] text-[#065F46] dark:text-[#A7F3D0] tabular-nums shrink-0">
+              {activeMetrics.winningTrades}W
+            </span>
+          </div>
+          <span className="text-[15px] font-semibold text-[#0A0A0A] dark:text-[#F4F4F5] tabular-nums">
+            {activeMetrics.winRate.toFixed(1)}%
+          </span>
+        </div>
+        <div className="rounded-xl bg-[#F7F7F5] dark:bg-[#141416] px-3 py-2.5 flex flex-col gap-1 min-w-0">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[11px] font-semibold text-[#5C5C58] dark:text-[#A1A1AA] uppercase truncate">Expectancy</span>
+            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-full bg-[#ECFDF5] dark:bg-[#064E3B] text-[#065F46] dark:text-[#A7F3D0] tabular-nums shrink-0">
+              {activeMetrics.expectancy >= 0 ? 'Edge ↗' : 'Drag ↘'}
+            </span>
+          </div>
+          <span className={`text-[15px] font-semibold tabular-nums truncate ${activeMetrics.expectancy >= 0 ? 'text-[#047857] dark:text-profit' : 'text-[#B91C1C] dark:text-loss'}`}>
+            {formatCurrency(activeMetrics.expectancy)}
+          </span>
+        </div>
+        <div className="rounded-xl bg-[#F7F7F5] dark:bg-[#141416] px-3 py-2.5 flex flex-col gap-1 min-w-0">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[11px] font-semibold text-[#5C5C58] dark:text-[#A1A1AA] uppercase truncate">Profit Factor</span>
+            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-full bg-white dark:bg-[#18181B] text-[#5C5C58] dark:text-[#A1A1AA] border border-[#D6D6D0] dark:border-[#27272A] tabular-nums shrink-0">
+              Edge
+            </span>
+          </div>
+          <span className="text-[15px] font-semibold text-[#0A0A0A] dark:text-[#F4F4F5] tabular-nums">
+            {activeMetrics.profitFactor === Infinity ? '∞' : activeMetrics.profitFactor ? activeMetrics.profitFactor.toFixed(2) : '—'}
+          </span>
+        </div>
+        <div className="rounded-xl bg-[#F7F7F5] dark:bg-[#141416] px-3 py-2.5 flex flex-col gap-1 min-w-0">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[11px] font-semibold text-[#5C5C58] dark:text-[#A1A1AA] uppercase truncate">Recovery</span>
+            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-full bg-[#ECFDF5] dark:bg-[#064E3B] text-[#065F46] dark:text-[#A7F3D0] tabular-nums shrink-0">
+              {activeMetrics.totalTrades}t
+            </span>
+          </div>
+          <span className="text-[15px] font-semibold text-[#047857] dark:text-profit tabular-nums">
+            {activeMetrics.maxDrawdown > 0 ? `${(activeMetrics.netPnL / activeMetrics.maxDrawdown).toFixed(2)}x` : '—'}
+          </span>
+        </div>
+      </footer>
+    </AnalyticsCard>
+  );
 
   return (
-    <div className="space-y-8 font-sans animate-fade-in">
-      {/* Filtered KPI Header & 4-Column KPI Strip */}
+    <div className="space-y-6 font-sans animate-fade-in">
+      {/* Row 1: Filtered KPI Header & 4-Column KPI Strip */}
       <PermanentArchiveCard
         trades={activeTrades}
         isLoading={isLoading}
@@ -182,7 +466,7 @@ export function AnalyticsView({ trades = [], patterns = [], isLoading = false, h
               options={symbolOptions}
               icon={Coins}
               placeholder="All Coins"
-              className="w-full sm:w-auto sm:min-w-[155px]"
+              className="order-1 w-full lg:w-auto"
               listClassName="max-h-[204px]"
             />
             {headerExtra}
@@ -190,410 +474,113 @@ export function AnalyticsView({ trades = [], patterns = [], isLoading = false, h
         }
       />
 
-      {/* 1. Cumulative P&L Curve & Trade Outcomes */}
+      {/* Rows 2-6: Cumulative P&L + Long/Short + Drawdown + Strategy Contribution + Sessions + Weekdays + Coins + Duration + Discipline */}
+      <AnalyticsInsights
+        trades={activeTrades}
+        strategyLeaderboard={strategyLeaderboard}
+        cumulativeCard={cumulativeCard}
+        isLoading={isLoading}
+      />
+
+      {/* Row 7: Strategy Leaderboard 3-Column Card Grid */}
       {isLoading ? (
-        <ChartCardSkeleton showStats={false} />
+        <TableCardSkeleton rows={3} />
       ) : (
-        <div className="rounded-xl p-4 sm:p-6 space-y-5 bg-card border border-border shadow-card">
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-border">
-            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-full bg-muted flex items-center justify-center shrink-0">
-                <Activity className="w-4 h-4 text-foreground" />
-              </div>
-              <div className="min-w-0">
-                <h3 className="text-[15px] sm:text-lg font-semibold text-foreground tracking-tight whitespace-nowrap truncate">
-                  Cumulative P&amp;L &amp; Trajectory
-                </h3>
-                <p className="text-xs text-muted-foreground mt-0.5 truncate">
-                  Bars indicate individual trade outcomes, line illustrates cumulative equity
-                </p>
-              </div>
-            </div>
-            {chartData.length > 0 && (
-              <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 w-full sm:w-auto sm:ml-auto shrink-0">
-                <span className="text-xs text-foreground font-medium bg-surface-low px-3 py-1 rounded-full border border-border tabular-nums whitespace-nowrap">
-                  {isZoomed
-                    ? `${visibleStart + 1}–${visibleStart + visibleChartData.length} of ${totalPts}`
-                    : `${totalPts} Trades Plotted`}
-                </span>
-                <div className="inline-flex items-center gap-0.5 p-0.5 rounded-full border border-border bg-surface-low">
-                  {isZoomed && (
-                    <button
-                      type="button"
-                      onClick={() => handlePan(-1)}
-                      disabled={visibleStart <= 0}
-                      aria-label="Pan chart left"
-                      title="Earlier trades"
-                      className="w-6 h-6 rounded-full inline-flex items-center justify-center text-foreground hover:bg-muted disabled:opacity-35 cursor-pointer"
-                    >
-                      <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={handleZoomOut}
-                    disabled={!isZoomed}
-                    aria-label="Zoom out chart"
-                    title="Zoom out"
-                    className="w-6 h-6 rounded-full inline-flex items-center justify-center text-foreground hover:bg-muted disabled:opacity-35 cursor-pointer"
-                  >
-                    <ZoomOut className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleZoomIn}
-                    disabled={totalPts <= 6 || visibleCount <= 6}
-                    aria-label="Zoom in chart"
-                    title="Zoom in"
-                    className="w-6 h-6 rounded-full inline-flex items-center justify-center text-foreground hover:bg-muted disabled:opacity-35 cursor-pointer"
-                  >
-                    <ZoomIn className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-                  {isZoomed && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => handlePan(1)}
-                        disabled={visibleStart >= maxStart}
-                        aria-label="Pan chart right"
-                        title="Later trades"
-                        className="w-6 h-6 rounded-full inline-flex items-center justify-center text-foreground hover:bg-muted disabled:opacity-35 cursor-pointer"
-                      >
-                        <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setZoomState({ key: filterKey, start: 0, count: null })}
-                        aria-label="Reset chart zoom"
-                        title="Show all trades"
-                        className="w-6 h-6 rounded-full inline-flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer"
-                      >
-                        <RotateCcw className="w-3 h-3" aria-hidden="true" />
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div
-            onWheel={(e) => {
-              if (e.ctrlKey || e.metaKey) {
-                e.preventDefault();
-                if (e.deltaY < 0) handleZoomIn();
-                else handleZoomOut();
-              }
-            }}
-            onPointerDown={(e) => {
-              if (!isZoomed) return;
-              dragStartRef.current = { x: e.clientX, start: visibleStart };
-            }}
-            onPointerMove={(e) => {
-              if (!dragStartRef.current || !isZoomed) return;
-              const dx = e.clientX - dragStartRef.current.x;
-              const pxPerTrade = 18;
-              const shift = Math.round(-dx / pxPerTrade);
-              if (shift !== 0) {
-                const nextStart = Math.max(0, Math.min(maxStart, dragStartRef.current.start + shift));
-                setZoomState({ key: filterKey, start: nextStart, count: visibleCount });
-              }
-            }}
-            onPointerUp={() => {
-              dragStartRef.current = null;
-            }}
-            onPointerLeave={() => {
-              dragStartRef.current = null;
-            }}
-            className={`h-64 sm:h-80 w-full rounded-lg bg-surface-low border border-border p-3 sm:p-4 touch-pan-y select-none ${isZoomed ? 'cursor-grab active:cursor-grabbing' : ''
-              }`}
-          >
-            {visibleChartData.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart
-                  data={visibleChartData}
-                  margin={{ top: 14, right: 14, left: 0, bottom: 10 }}
-                  barCategoryGap="20%"
-                >
-                  <defs>
-                    <linearGradient id="analyticsEquityGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#10B981" stopOpacity={0.22} />
-                      <stop offset="95%" stopColor="#10B981" stopOpacity={0.0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                  <XAxis dataKey="date" minTickGap={24} tickMargin={8} axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} />
-                  <YAxis
-                    width={56}
-                    padding={{ top: 14, bottom: 14 }}
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}
-                    tickFormatter={(v) =>
-                      new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 }).format(v)
-                    }
-                  />
-                  <Tooltip
-                    content={({ active, payload }) => {
-                      if (active && payload && payload.length) {
-                        const data = payload[0].payload;
-                        return (
-                          <div className="bg-popover p-3.5 rounded-md text-xs space-y-1 font-sans border border-border text-popover-foreground shadow-popover">
-                            <p className="text-sm font-semibold text-foreground">
-                              {data.date} — {data.symbol}
-                            </p>
-                            <p className={data.netPnL >= 0 ? 'text-profit-text tabular-nums font-medium' : 'text-loss-text tabular-nums font-medium'}>
-                              Trade: {formatCurrency(data.netPnL)}
-                            </p>
-                            <p className="text-foreground tabular-nums font-semibold">
-                              Cumulative: {formatCurrency(data.cumulativePnL)}
-                            </p>
-                          </div>
-                        );
-                      }
-                      return null;
-                    }}
-                  />
-                  <ReferenceLine y={0} stroke="var(--border)" strokeDasharray="2 2" />
-                  <Bar dataKey="netPnL" maxBarSize={28} radius={[3, 3, 0, 0]} isAnimationActive={false}>
-                    {visibleChartData.map((entry, index) => (
-                      <Cell
-                        key={`cell-${index}`}
-                        fill={(entry.netPnL || 0) >= 0 ? '#10B981' : '#EF4444'}
-                      />
-                    ))}
-                  </Bar>
-                  <Area
-                    type="monotone"
-                    dataKey="cumulativePnL"
-                    baseValue={0}
-                    stroke="#10B981"
-                    strokeWidth={2}
-                    fill="url(#analyticsEquityGradient)"
-                    dot={{ r: 2.5, fill: '#10B981' }}
-                    isAnimationActive={false}
-                  />
-                </ComposedChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className="h-full flex flex-col items-center justify-center text-center p-6 bg-muted/20 rounded-lg border border-dashed border-border">
-                <Activity className="w-8 h-8 text-muted-foreground mb-2 opacity-40" />
-                <p className="text-base font-semibold text-foreground">No Trades to Chart Yet</p>
-                <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-                  Click &quot;Auto-Sync &amp; Archive&quot; above or import a Bybit CSV to plot your trades and equity curve.
-                </p>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* 2. Strategy Net P&L Contribution Bar Chart */}
-      {isLoading ? (
-        <ChartCardSkeleton showStats={false} />
-      ) : strategyChartData.length > 0 && (
-        <div className="rounded-xl p-4 sm:p-6 space-y-5 bg-card border border-border shadow-card">
-          <div className="flex items-center justify-between pb-4 border-b border-border">
-            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-full bg-muted flex items-center justify-center shrink-0">
-                <Layers className="w-4 h-4 text-foreground" />
-              </div>
-              <div className="min-w-0">
-                <h3 className="text-[15px] sm:text-lg font-semibold text-foreground tracking-tight whitespace-nowrap truncate">
-                  Capital Contribution by Strategy
-                </h3>
-                <p className="text-xs text-muted-foreground mt-0.5 truncate">
-                  Compares total realized profit/loss produced by each trading pattern
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="h-60 sm:h-72 w-full rounded-lg bg-surface-low border border-border p-3 sm:p-4 touch-pan-y">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={strategyChartData} margin={{ top: 14, right: 14, left: 0, bottom: 10 }} barCategoryGap="24%">
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                <XAxis dataKey="name" tickMargin={8} axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} />
-                <YAxis
-                  width={56}
-                  padding={{ top: 14, bottom: 14 }}
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}
-                  tickFormatter={(v) =>
-                    new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 }).format(v)
-                  }
-                />
-                <Tooltip
-                  content={({ active, payload }) => {
-                    if (active && payload && payload.length) {
-                      const data = payload[0].payload;
-                      return (
-                        <div className="bg-popover p-3.5 rounded-md text-xs space-y-1 font-sans border border-border text-popover-foreground shadow-popover">
-                          <p className="text-sm font-semibold text-foreground">{data.name}</p>
-                          <p className={data.netPnL >= 0 ? 'text-profit-text tabular-nums font-medium' : 'text-loss-text tabular-nums font-medium'}>
-                            Net P&amp;L: {formatCurrency(data.netPnL)}
-                          </p>
-                          <p className="text-muted-foreground text-xs tabular-nums">
-                            Win Rate: {data.winRate}% ({data.trades} trades)
-                          </p>
-                        </div>
-                      );
-                    }
-                    return null;
-                  }}
-                />
-                <ReferenceLine y={0} stroke="var(--border)" strokeDasharray="2 2" />
-                <Bar dataKey="netPnL" maxBarSize={48} radius={[3, 3, 0, 0]} isAnimationActive={false}>
-                  {strategyChartData.map((entry, index) => (
-                    <Cell
-                      key={`strategy-cell-${index}`}
-                      fill={(entry.netPnL || 0) >= 0 ? '#10B981' : '#EF4444'}
-                    />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      )}
-
-      {/* 3. Drawdown, Fee Drag, Long/Short, Session, Duration & Coin Insights */}
-      <AnalyticsInsights trades={activeTrades} isLoading={isLoading} />
-
-      {/* 4. Strategy Edge & Drawdown Leaderboard Table */}
-      {isLoading ? (
-        <TableCardSkeleton rows={4} />
-      ) : (
-        <div className="rounded-xl p-4 sm:p-6 space-y-4 bg-card border border-border shadow-card">
-          <div className="flex flex-wrap items-center justify-between gap-2.5 pb-4 border-b border-border">
-            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-full bg-muted flex items-center justify-center shrink-0">
-                <Trophy className="w-4 h-4 text-foreground" />
-              </div>
-              <div className="min-w-0">
-                <h3 className="text-[15px] sm:text-lg font-semibold text-foreground tracking-tight whitespace-nowrap truncate">
-                  Strategy Edge Leaderboard
-                </h3>
-                <p className="text-xs text-muted-foreground mt-0.5 truncate">
-                  Ranked comparison of win rates, profit factors, drawdowns, and edge verdicts
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center justify-between gap-2 w-full sm:w-auto sm:ml-auto shrink-0">
-              <span className="text-xs font-medium text-muted-foreground bg-surface-low px-3 py-1 rounded-full border border-border tabular-nums whitespace-nowrap">
-                {patterns.length} strategies tracked
+        <AnalyticsCard aria-label="Strategy Edge and Drawdown Leaderboard">
+          <AnalyticsCardHeader
+            icon={Trophy}
+            title="Strategy Leaderboard"
+            subtitle="Ranked comparison of win rates, profit factors, drawdowns, and edge verdicts"
+            right={
+              <span className="text-[11px] font-mono font-medium text-[#0A0A0A] dark:text-[#F4F4F5] bg-[#F2F2EE] dark:bg-[#222226] px-3 py-1 rounded-full border border-[#D6D6D0] dark:border-[#27272A] tabular-nums whitespace-nowrap">
+                {patterns.length} strategies · 15t min
               </span>
-              <button
-                type="button"
-                onClick={() => scrollHorizontally(strategyTableRef, 240)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-border bg-surface-low hover:bg-muted text-[11px] font-medium text-foreground transition-colors cursor-pointer"
-                title="Scroll table horizontally"
-              >
-                <ArrowLeftRight className="w-3 h-3" aria-hidden="true" />
-                <span>Scroll table</span>
-              </button>
-            </div>
-          </div>
+            }
+          />
 
-          <div ref={strategyTableRef} className="overflow-x-auto rounded-lg border border-border">
-            <table className="w-full text-left border-collapse text-xs font-sans">
-              <thead>
-                <tr className="border-b border-border bg-surface-low text-muted-foreground uppercase text-[11px] tracking-wider font-medium">
-                  <th className="py-3 px-3.5">Rank</th>
-                  <th className="py-3 px-3.5">Strategy Name</th>
-                  <th className="py-3 px-3.5">Trades (Pass/Fail)</th>
-                  <th className="py-3 px-3.5 text-right">Win Rate</th>
-                  <th className="py-3 px-3.5 text-right">Net P&amp;L</th>
-                  <th className="py-3 px-3.5 text-right">Profit Factor</th>
-                  <th className="py-3 px-3.5 text-right">Expectancy</th>
-                  <th className="py-3 px-3.5 text-right">Max Drawdown</th>
-                  <th className="py-3 px-3.5 text-center">Edge Rating</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {strategyLeaderboard.map((item, idx) => {
-                  const { pattern, edge } = item;
-                  const isProfitable = edge.netPnL >= 0;
-
-                  return (
-                    <tr
-                      key={pattern.id}
-                      className="hover:bg-surface-low transition-colors"
-                    >
-                      {/* Rank */}
-                      <td className="py-3 px-3.5 text-muted-foreground font-mono font-medium">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {strategyLeaderboard.map((item, idx) => {
+              const { pattern, edge } = item;
+              const isProfitable = edge.netPnL >= 0;
+              const confidencePct = Math.min(100, Math.round((edge.totalTrades / 15) * 100));
+              return (
+                <div
+                  key={pattern.id}
+                  className={`rounded-xl border p-4 flex flex-col justify-between gap-3 ${
+                    isProfitable
+                      ? 'bg-[#F7F7F5] dark:bg-[#141416] border-[#D6D6D0] dark:border-[#27272A]'
+                      : 'bg-[#FEF2F2]/40 dark:bg-[#450A0A]/25 border-loss/25'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={`font-mono text-[11px] font-semibold w-7 h-7 rounded-full inline-flex items-center justify-center shrink-0 ${
+                          isProfitable
+                            ? 'bg-[#ECFDF5] dark:bg-[#064E3B] text-[#065F46] dark:text-[#A7F3D0]'
+                            : 'bg-[#FEF2F2] dark:bg-[#450A0A] text-[#991B1B] dark:text-[#FECACA]'
+                        }`}
+                      >
                         #{idx + 1}
-                      </td>
+                      </span>
+                      <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-white dark:bg-[#18181B] text-[#5C5C58] dark:text-[#A1A1AA] truncate">
+                        {pattern.category} · {pattern.timeframe}
+                      </span>
+                    </div>
+                    <span
+                      className={`shrink-0 font-mono text-[11px] font-semibold px-2 py-0.5 rounded-full tabular-nums ${
+                        isProfitable
+                          ? 'bg-[#ECFDF5] dark:bg-[#064E3B] text-[#065F46] dark:text-[#A7F3D0]'
+                          : 'bg-[#FEF2F2] dark:bg-[#450A0A] text-[#991B1B] dark:text-[#FECACA]'
+                      }`}
+                    >
+                      {edge.passCount}W / {edge.failCount}L
+                    </span>
+                  </div>
 
-                      {/* Strategy Name & Category */}
-                      <td className="py-3 px-3.5">
-                        <div className="font-semibold text-sm text-foreground">
-                          {pattern.name}
-                        </div>
-                        <div className="text-xs text-muted-foreground flex items-center gap-1.5 mt-0.5">
-                          <span>{pattern.category}</span>
-                          <span>•</span>
-                          <span>{pattern.timeframe}</span>
-                          <span>•</span>
-                          <span className={pattern.direction === 'BULLISH' ? 'text-profit-text' : 'text-loss-text'}>
-                            {pattern.direction}
-                          </span>
-                        </div>
-                      </td>
+                  <div>
+                    <h4 className="font-semibold text-[15px] text-[#0A0A0A] dark:text-[#F4F4F5] truncate">{pattern.name}</h4>
+                    <p className={`text-[22px] leading-[28px] font-semibold tabular-nums mt-0.5 ${isProfitable ? 'text-[#047857] dark:text-profit' : 'text-[#B91C1C] dark:text-loss'}`}>
+                      {formatCurrency(edge.netPnL)}
+                    </p>
+                  </div>
 
-                      {/* Trades Pass / Fail */}
-                      <td className="py-3 px-3.5">
-                        <div className="flex items-center gap-1 text-xs tabular-nums font-mono">
-                          <span className="text-profit-text font-medium">{edge.passCount}W</span>
-                          <span className="text-muted-foreground">/</span>
-                          <span className="text-loss-text font-medium">{edge.failCount}L</span>
-                          <span className="text-muted-foreground text-[11px]">({edge.totalTrades})</span>
-                        </div>
-                      </td>
-
-                      {/* Win Rate */}
-                      <td className="py-3 px-3.5 text-right font-semibold text-foreground tabular-nums font-mono text-xs">
-                        {edge.winRate.toFixed(1)}%
-                      </td>
-
-                      {/* Net P&L */}
-                      <td className={`py-3 px-3.5 text-right font-mono tabular-nums text-sm font-semibold ${isProfitable ? 'text-profit-text' : 'text-loss-text'}`}>
-                        {formatCurrency(edge.netPnL)}
-                      </td>
-
-                      {/* Profit Factor */}
-                      <td className="py-3 px-3.5 text-right text-foreground tabular-nums font-mono text-xs">
-                        {edge.profitFactor !== null
-                          ? edge.profitFactor === Infinity
-                            ? '∞'
-                            : edge.profitFactor.toFixed(2)
-                          : '—'}
-                      </td>
-
-                      {/* Expectancy */}
-                      <td className={`py-3 px-3.5 text-right font-mono text-xs tabular-nums ${edge.expectancy >= 0 ? 'text-profit-text' : 'text-loss-text'}`}>
-                        {formatCurrency(edge.expectancy)}
-                      </td>
-
-                      {/* Max Drawdown */}
-                      <td className="py-3 px-3.5 text-right text-loss-text font-mono text-xs tabular-nums">
-                        {formatCurrency(-Math.abs(edge.maxDrawdown))}
-                      </td>
-
-                      {/* Edge Verdict */}
-                      <td className="py-3 px-3.5 text-center">
-                        <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold border inline-block bg-surface-low text-foreground border-border uppercase tracking-wider">
-                          {edge.verdict.label}
+                  <div className={`space-y-2.5 pt-2.5 border-t ${isProfitable ? 'border-[#D6D6D0] dark:border-[#27272A]' : 'border-loss/15'}`}>
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      <div>
+                        <span className="block text-[11px] font-semibold text-[#5C5C58] dark:text-[#A1A1AA]">Win Rate</span>
+                        <span className="font-mono text-[13px] font-medium text-[#0A0A0A] dark:text-[#F4F4F5] tabular-nums">
+                          {edge.winRate.toFixed(1)}%
                         </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                      </div>
+                      <div className="text-right">
+                        <span className="block text-[11px] font-semibold text-[#5C5C58] dark:text-[#A1A1AA]">PF / Max DD</span>
+                        <span className="font-mono text-[13px] font-medium text-[#0A0A0A] dark:text-[#F4F4F5] tabular-nums">
+                          {edge.profitFactor !== null
+                            ? edge.profitFactor === Infinity
+                              ? '∞'
+                              : edge.profitFactor.toFixed(2)
+                            : '—'}{' '}
+                          / <span className="text-[#B91C1C] dark:text-loss">{formatCurrency(-Math.abs(edge.maxDrawdown))}</span>
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-[11px] text-[#5C5C58] dark:text-[#A1A1AA] font-mono">
+                        <span>Sample Confidence</span>
+                        <span>{edge.totalTrades} / 15 trades</span>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-[#E8E8E4] dark:bg-[#2C2C31] overflow-hidden">
+                        <div className={`h-full rounded-full transition-all duration-500 ${isProfitable ? 'bg-profit' : 'bg-loss'}`} style={{ width: `${confidencePct}%` }} />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
-        </div>
+        </AnalyticsCard>
       )}
     </div>
   );

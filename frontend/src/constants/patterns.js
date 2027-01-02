@@ -8,7 +8,8 @@ export const PATTERN_CATEGORIES = [
 export const DIRECTION_BIAS = [
   { value: 'BULLISH', label: 'Bullish' },
   { value: 'BEARISH', label: 'Bearish' },
-  { value: 'BOTH', label: 'Both / Neutral' },
+  { value: 'NEUTRAL', label: 'Neutral' },
+  { value: 'BOTH', label: 'Bullish / Bearish' },
 ];
 
 export const TIMEFRAMES = [

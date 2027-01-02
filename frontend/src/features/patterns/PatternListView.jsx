@@ -9,8 +9,11 @@ import { formatCurrency } from '@/utils/formatters';
 import {
   Archive,
   ArchiveRestore,
+  ArrowUpDown,
   Clock,
+  Compass,
   Layers,
+  Minus,
   Plus,
   Pencil,
   Search,
@@ -19,6 +22,109 @@ import {
   ArrowUpRight,
   ExternalLink,
 } from 'lucide-react';
+
+function parseRulePoints(rawText) {
+  if (!rawText || !String(rawText).trim()) return [];
+  return String(rawText)
+    .split('\n')
+    .map((line) => line.replace(/^\s*(?:[•\-*]|\d+[.)])\s*/, '').trim())
+    .filter(Boolean);
+}
+
+function getDirectionConfig(direction) {
+  const dir = String(direction || 'BULLISH').toUpperCase();
+  if (dir === 'BULLISH') {
+    return {
+      label: 'Bullish',
+      className: 'bg-profit-surface text-profit-text',
+      Icon: TrendingUp,
+    };
+  }
+  if (dir === 'BEARISH') {
+    return {
+      label: 'Bearish',
+      className: 'bg-loss-surface text-loss-text',
+      Icon: TrendingDown,
+    };
+  }
+  if (dir === 'NEUTRAL') {
+    return {
+      label: 'Neutral',
+      className: 'bg-muted text-muted-foreground',
+      Icon: Minus,
+    };
+  }
+  return {
+    label: 'Bullish / Bearish',
+    className: 'bg-primary/10 text-primary',
+    Icon: ArrowUpDown,
+  };
+}
+
+function RulePointsBlock({ label, text, accentClass = 'bg-primary', maxVisible = 3 }) {
+  const [expanded, setExpanded] = useState(false);
+  const points = parseRulePoints(text);
+  if (points.length === 0) return null;
+
+  const isMulti = points.length > 1 || /^\s*(?:[•\-*]|\d+[.)])\s+/.test(String(text));
+  const hasExtraPoints = isMulti && points.length > maxVisible;
+  const visiblePoints = hasExtraPoints && !expanded ? points.slice(0, maxVisible) : points;
+  const isLongParagraph = !isMulti && points[0].length > 165;
+
+  return (
+    <div className="pl-3 border-l-2 border-border/80 space-y-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-foreground">
+          {label}
+        </span>
+        {hasExtraPoints && (
+          <span className="text-[10px] font-mono text-muted-foreground">
+            {points.length} rules
+          </span>
+        )}
+      </div>
+
+      {isMulti ? (
+        <ul className="space-y-1">
+          {visiblePoints.map((pt, idx) => (
+            <li
+              key={idx}
+              className="flex items-start gap-2 text-[12px] sm:text-[13px] leading-[18px] text-muted-foreground"
+            >
+              <span
+                className={`mt-1.5 w-1.5 h-1.5 rounded-full shrink-0 ${accentClass}`}
+                aria-hidden="true"
+              />
+              <span className="min-w-0 break-words">{pt}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p
+          className={`text-[12px] sm:text-[13px] leading-[18px] text-muted-foreground break-words ${
+            isLongParagraph && !expanded ? 'line-clamp-3' : ''
+          }`}
+        >
+          {points[0]}
+        </p>
+      )}
+
+      {(hasExtraPoints || isLongParagraph) && (
+        <button
+          type="button"
+          onClick={() => setExpanded((prev) => !prev)}
+          className="text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+        >
+          {expanded
+            ? 'Show less'
+            : hasExtraPoints
+            ? `More (+${points.length - maxVisible})`
+            : 'More'}
+        </button>
+      )}
+    </div>
+  );
+}
 
 export function PatternListView({
   patterns = [],
@@ -157,6 +263,12 @@ export function PatternListView({
             const edge = calculateStrategyEdge(patternTrades);
             const stopRule = pat.stopLossRules || pat.stopLossRule;
             const targetRule = pat.targetRules || pat.targetRule;
+            const dirMeta = getDirectionConfig(pat.direction);
+            const DirIcon = dirMeta.Icon;
+            const timeframes = String(pat.timeframe || '5m')
+              .split(',')
+              .map((t) => t.trim())
+              .filter(Boolean);
             const fullVerdictLabel = edge.verdict?.label || '';
             const mobileVerdictLabel =
               fullVerdictLabel
@@ -167,42 +279,42 @@ export function PatternListView({
             return (
               <Card
                 key={pat.id}
-                className={`p-4 sm:p-6 h-full flex flex-col justify-between gap-4 relative group transition-all duration-150 rounded-2xl font-sans ${
+                className={`p-4 sm:p-5 h-full flex flex-col justify-between gap-4 relative group transition-all duration-150 rounded-2xl font-sans ${
                   pat.isArchived
                     ? 'opacity-65 bg-surface-low dark:bg-muted/40 border-dashed border-border'
-                    : 'bg-card border-border shadow-card hover:border-ring/40'
+                    : 'bg-card border-border/90 shadow-card hover:border-foreground/20'
                 }`}
               >
                 {/* Top Card Content */}
-                <div className="flex flex-col gap-4">
+                <div className="flex flex-col gap-3.5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex flex-col gap-2 min-w-0">
-                      <h2 className="text-lg sm:text-[22px] sm:leading-[28px] tracking-[-0.015em] font-semibold text-foreground break-words">
+                      <h2 className="text-lg sm:text-[20px] sm:leading-[26px] tracking-[-0.015em] font-semibold text-foreground break-words">
                         {pat.name}
                       </h2>
 
-                      {/* Badges Row */}
-                      <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                        <span className="text-[11px] leading-[14px] tracking-[0.03em] font-semibold px-2.5 sm:px-3 py-1 rounded-full bg-muted text-muted-foreground uppercase">
+                      {/* Badges Row (X / Threads-style compact metadata pills) */}
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-[11px] leading-[14px] tracking-[0.02em] font-semibold px-2.5 py-1 rounded-full bg-muted text-muted-foreground uppercase">
                           {pat.category}
                         </span>
-                        <Badge
-                          variant={pat.direction === 'BULLISH' ? 'profit' : 'loss'}
-                          className="border-transparent px-2.5 sm:px-3 py-1 text-[11px] leading-[14px] tracking-[0.03em] font-semibold"
+                        <span
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] leading-[14px] font-semibold ${dirMeta.className}`}
                         >
-                          {pat.direction === 'BULLISH' ? (
-                            <TrendingUp className="w-3 h-3 mr-0.5 inline" />
-                          ) : pat.direction === 'BEARISH' ? (
-                            <TrendingDown className="w-3 h-3 mr-0.5 inline" />
-                          ) : null}
-                          {pat.direction}
-                        </Badge>
-                        <span className="font-mono text-[11px] leading-[15px] font-medium px-2.5 sm:px-3 py-1 rounded-full bg-muted text-foreground inline-flex items-center gap-1">
-                          <Clock className="w-3 h-3" />
-                          {pat.timeframe}
+                          <DirIcon className="w-3 h-3" />
+                          <span>{dirMeta.label}</span>
                         </span>
+                        {timeframes.map((tf) => (
+                          <span
+                            key={tf}
+                            className="font-mono text-[11px] leading-[14px] font-medium px-2.5 py-1 rounded-full bg-surface-low dark:bg-muted border border-border/70 text-foreground inline-flex items-center gap-1"
+                          >
+                            <Clock className="w-3 h-3 text-muted-foreground" />
+                            {tf}
+                          </span>
+                        ))}
                         {pat.targetRMultiple && (
-                          <span className="font-mono text-[11px] leading-[15px] font-medium px-2.5 sm:px-3 py-1 rounded-full bg-muted text-foreground">
+                          <span className="font-mono text-[11px] leading-[14px] font-medium px-2.5 py-1 rounded-full bg-muted text-foreground">
                             Target: {pat.targetRMultiple}R
                           </span>
                         )}
@@ -220,25 +332,34 @@ export function PatternListView({
                     </span>
                   </div>
 
-                  {/* Rules Summary Description */}
-                  {(pat.entryRules || stopRule || targetRule) && (
-                    <div className="rounded-xl bg-surface-low/60 dark:bg-muted/60 border border-border divide-y divide-border text-[12px] sm:text-[13px] leading-[18px] sm:leading-[19px] text-muted-foreground">
-                      {pat.entryRules && (
-                        <div className="px-3.5 py-2.5">
-                          <span className="font-semibold text-foreground">Entry: </span>
-                          {pat.entryRules}
-                        </div>
-                      )}
-                      {stopRule && (
-                        <div className="px-3.5 py-2.5">
-                          <span className="font-semibold text-foreground">Stop: </span>
-                          {stopRule}
-                        </div>
-                      )}
-                      {targetRule && (
-                        <div className="px-3.5 py-2.5">
-                          <span className="font-semibold text-foreground">Target: </span>
-                          {targetRule}
+                  {/* Modern Thread / X-style Rules Feed */}
+                  {(pat.entryRules || stopRule || targetRule || pat.idealMarket) && (
+                    <div className="rounded-xl bg-surface-low/50 dark:bg-muted/40 border border-border/80 p-3.5 space-y-3">
+                      <RulePointsBlock
+                        label="Entry"
+                        text={pat.entryRules}
+                        accentClass="bg-primary"
+                        maxVisible={3}
+                      />
+                      <RulePointsBlock
+                        label="Stop Loss"
+                        text={stopRule}
+                        accentClass="bg-loss"
+                        maxVisible={3}
+                      />
+                      <RulePointsBlock
+                        label="Target (Exit)"
+                        text={targetRule}
+                        accentClass="bg-profit"
+                        maxVisible={3}
+                      />
+                      {pat.idealMarket && (
+                        <div className="pt-2 border-t border-border/70 flex items-start gap-2 text-[12px] sm:text-[13px] leading-[18px] text-muted-foreground">
+                          <Compass className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
+                          <div className="min-w-0">
+                            <span className="font-semibold text-foreground">Ideal Market: </span>
+                            <span className="break-words">{pat.idealMarket}</span>
+                          </div>
                         </div>
                       )}
                     </div>

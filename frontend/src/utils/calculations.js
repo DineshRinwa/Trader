@@ -66,6 +66,12 @@ export function calculatePerformanceMetrics(trades = []) {
       maxDrawdown: 0,
       longestLosingStreak: 0,
       currentLosingStreak: 0,
+      grossProfit: 0,
+      grossLoss: 0,
+      longTrades: 0,
+      shortTrades: 0,
+      recentBars: [],
+      rBuckets: [0, 0, 0, 0, 0],
     };
   }
 
@@ -75,8 +81,11 @@ export function calculatePerformanceMetrics(trades = []) {
   let winCount = 0;
   let lossCount = 0;
   let breakEvenCount = 0;
+  let longCount = 0;
+  let shortCount = 0;
   let totalR = new Decimal(0);
   let rCount = 0;
+  const resolvedRs = [];
 
   // Track drawdown & losing streaks
   let runningPeak = new Decimal(0);
@@ -94,6 +103,10 @@ export function calculatePerformanceMetrics(trades = []) {
   const tradesMissingR = [];
 
   for (const trade of sortedTrades) {
+    const dir = String(trade.direction || trade.side || '').toUpperCase();
+    if (dir === 'LONG' || dir === 'BUY') longCount++;
+    else if (dir === 'SHORT' || dir === 'SELL') shortCount++;
+
     const pnl = new Decimal(trade.netPnL || 0);
     totalPnL = totalPnL.plus(pnl);
     cumulative = cumulative.plus(pnl);
@@ -136,6 +149,7 @@ export function calculatePerformanceMetrics(trades = []) {
 
     if (explicitR !== null && !isNaN(explicitR)) {
       totalR = totalR.plus(new Decimal(explicitR));
+      resolvedRs.push(explicitR);
       rCount++;
     } else {
       tradesMissingR.push(pnl);
@@ -154,10 +168,24 @@ export function calculatePerformanceMetrics(trades = []) {
   if (tradesMissingR.length > 0 && averageLoss > 0) {
     const avgLossD = new Decimal(averageLoss);
     for (const pnl of tradesMissingR) {
+      const rVal = pnl.dividedBy(avgLossD).toNumber();
       totalR = totalR.plus(pnl.dividedBy(avgLossD));
+      resolvedRs.push(rVal);
       rCount++;
     }
   }
+
+  // 5-bucket R distribution: [<= -1.5R, -1.5..-0.25R, -0.25..+0.25R, +0.25..+1.5R, >= +1.5R]
+  const rBuckets = [0, 0, 0, 0, 0];
+  for (const rVal of resolvedRs) {
+    if (rVal <= -1.5) rBuckets[0]++;
+    else if (rVal < -0.25) rBuckets[1]++;
+    else if (rVal <= 0.25) rBuckets[2]++;
+    else if (rVal < 1.5) rBuckets[3]++;
+    else rBuckets[4]++;
+  }
+
+  const recentBars = sortedTrades.slice(-10).map((t) => Number(t.netPnL || 0));
 
   const profitFactor = grossLoss.greaterThan(0)
     ? grossProfit.dividedBy(grossLoss).toNumber()
@@ -185,6 +213,12 @@ export function calculatePerformanceMetrics(trades = []) {
     maxDrawdown: maxDrawdown.toNumber(),
     longestLosingStreak,
     currentLosingStreak,
+    grossProfit: grossProfit.toNumber(),
+    grossLoss: grossLoss.toNumber(),
+    longTrades: longCount,
+    shortTrades: shortCount,
+    recentBars,
+    rBuckets,
   };
 }
 

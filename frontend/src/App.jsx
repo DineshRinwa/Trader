@@ -828,17 +828,18 @@ function mapArchivedTrade(t) {
                         options={strategyOptions}
                         icon={Layers}
                         placeholder="All Strategies"
-                        className="w-full sm:w-auto sm:min-w-[195px]"
+                        className="order-3 lg:order-2 col-span-2 lg:col-span-1 w-full lg:w-auto"
                         listClassName="max-h-[204px]"
                       />
                       <Dropdown
                         label="Period"
+                        align="right"
                         value={selectedPeriod}
                         onChange={setSelectedPeriod}
                         options={timeframeOptions}
                         icon={Clock}
                         placeholder="Select Period"
-                        className="w-full sm:w-auto sm:min-w-[165px]"
+                        className="order-2 lg:order-3 w-full lg:w-auto"
                         listClassName="max-h-[204px]"
                       />
                     </>
